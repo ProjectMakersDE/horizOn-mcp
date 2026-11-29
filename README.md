@@ -305,6 +305,7 @@ Admin tools carry the same annotations as the player tools: list, get and statis
 | `horizon_admin_giftcodes_*` | Gift code CRUD + revoke |
 | `horizon_admin_users_*` | User management + statistics (no full-list needed) |
 | `horizon_admin_leaderboard_*` | Leaderboard entries + statistics |
+| `horizon_admin_leaderboard_boards_*` | Leaderboard boards: list, create, get, update, delete |
 | `horizon_admin_cloudsave_*` | Cloud save data + statistics |
 | `horizon_admin_crashes_*` | Crash groups, reports, statistics |
 | `horizon_admin_feedback_*` | Read user feedback |

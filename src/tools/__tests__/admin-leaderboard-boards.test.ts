@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { registerAdminLeaderboardBoardTools } from "../admin/leaderboard-boards.js";
+
+// Contract checked against horizOn-Server AdminLeaderboardBoardController and
+// CreateLeaderboardRequest / UpdateLeaderboardRequest (develop 59566e75) on 2026-11-29. Never call a live API here.
+
+const BASE = "https://boards.test.invalid";
+const PROJECT_KEY = "11111111-1111-4111-8111-111111111111";
+const BOARD_ID = "22222222-2222-4222-8222-222222222222";
+
+type TextResult = { isError?: boolean; content: Array<{ type: string; text: string }> };
+
+describe("admin leaderboard board tools over MCP", () => {
+  let server: McpServer;
+  let client: Client;
+  let request: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    vi.stubEnv("HORIZON_ACCOUNT_API_KEY", "test-account-key");
+    vi.stubEnv("HORIZON_BASE_URL", BASE);
+    request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true })));
+    vi.stubGlobal("fetch", request);
+    server = new McpServer({ name: "test", version: "1.0.0" });
+    registerAdminLeaderboardBoardTools(server);
+    client = new Client({ name: "test", version: "1.0.0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+  });
+
+  afterEach(async () => {
+    await client.close();
+    await server.close();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  function lastCall(): { url: URL; options: RequestInit & { headers: Record<string, string> } } {
+    const [url, options] = request.mock.calls[request.mock.calls.length - 1];
+    return { url: new URL(url), options };
+  }
+
+  it("registers the five board tools with matching annotations", async () => {
+    const { tools } = await client.listTools();
+    const byName = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
+    expect(Object.keys(byName).sort()).toEqual([
+      "horizon_admin_leaderboard_boards_create",
+      "horizon_admin_leaderboard_boards_delete",
+      "horizon_admin_leaderboard_boards_get",
+      "horizon_admin_leaderboard_boards_list",
+      "horizon_admin_leaderboard_boards_update",
+    ]);
+    expect(byName.horizon_admin_leaderboard_boards_list?.readOnlyHint).toBe(true);
+    expect(byName.horizon_admin_leaderboard_boards_delete?.destructiveHint).toBe(true);
+  });
+
+  it("lists the boards with apiKeyId as query parameter", async () => {
+    await client.callTool({ name: "horizon_admin_leaderboard_boards_list", arguments: { projectApiKeyId: PROJECT_KEY } });
+    const { url, options } = lastCall();
+    expect(url.pathname).toBe("/api/v1/admin/leaderboards");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ apiKeyId: PROJECT_KEY });
+    expect(options.method ?? "GET").toBe("GET");
+    expect(options.headers["X-Account-API-Key"]).toBe("test-account-key");
+  });
+
+  it("creates a board with apiKeyId in the body and DESC as default sort order", async () => {
+    await client.callTool({
+      name: "horizon_admin_leaderboard_boards_create",
+      arguments: { projectApiKeyId: PROJECT_KEY, key: "raid", name: "Raid", validatedOnly: true },
+    });
+    const { url, options } = lastCall();
+    expect(url.pathname).toBe("/api/v1/admin/leaderboards");
+    expect(options.method).toBe("POST");
+    expect(JSON.parse(options.body as string)).toEqual({
+      apiKeyId: PROJECT_KEY,
+      key: "raid",
+      name: "Raid",
+      sortOrder: "DESC",
+      validatedOnly: true,
+    });
+  });
+
+  it("rejects a board key with uppercase letters before calling the server", async () => {
+    const result = (await client.callTool({
+      name: "horizon_admin_leaderboard_boards_create",
+      arguments: { projectApiKeyId: PROJECT_KEY, key: "Raid", name: "Raid" },
+    })) as TextResult;
+    expect(result.isError).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("updates only the given fields and passes the project as query parameter", async () => {
+    await client.callTool({
+      name: "horizon_admin_leaderboard_boards_update",
+      arguments: { boardId: BOARD_ID, projectApiKeyId: PROJECT_KEY, isActive: false },
+    });
+    const { url, options } = lastCall();
+    expect(url.pathname).toBe(`/api/v1/admin/leaderboards/${BOARD_ID}`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ apiKeyId: PROJECT_KEY });
+    expect(options.method).toBe("PUT");
+    expect(JSON.parse(options.body as string)).toEqual({ isActive: false });
+  });
+
+  it("gets a board without a project for full-account keys", async () => {
+    await client.callTool({ name: "horizon_admin_leaderboard_boards_get", arguments: { boardId: BOARD_ID } });
+    const { url } = lastCall();
+    expect(url.pathname).toBe(`/api/v1/admin/leaderboards/${BOARD_ID}`);
+    expect(url.search).toBe("");
+  });
+
+  it("deletes a board and reports it", async () => {
+    request.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const result = (await client.callTool({
+      name: "horizon_admin_leaderboard_boards_delete",
+      arguments: { boardId: BOARD_ID, projectApiKeyId: PROJECT_KEY },
+    })) as TextResult;
+    const { url, options } = lastCall();
+    expect(url.pathname).toBe(`/api/v1/admin/leaderboards/${BOARD_ID}`);
+    expect(options.method).toBe("DELETE");
+    expect(JSON.parse(result.content[0].text)).toEqual({ boardId: BOARD_ID, deleted: true });
+  });
+});
