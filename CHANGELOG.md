@@ -1,3 +1,15 @@
+# [1.14.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.13.0...v1.14.0) (2026-11-29)
+
+
+### Bug Fixes
+
+* **validated-actions:** rules set and delete allow project-scoped keys for their own project ([4da8d41](https://github.com/ProjectMakersDE/horizOn-mcp/commit/4da8d41413468e074d2eafee13346bbe143ac613))
+
+
+### Features
+
+* **leaderboard:** admin tools to list, create, get, update and delete leaderboard boards ([c9400a9](https://github.com/ProjectMakersDE/horizOn-mcp/commit/c9400a93c9a2a67ea818ac8e4ef57c3a786945d7))
+
 # [1.13.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.12.0...v1.13.0) (2026-11-24)
 
 
