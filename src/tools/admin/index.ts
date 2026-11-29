@@ -19,6 +19,7 @@ import { registerAdminEmailTemplatesTools } from "./email-templates.js";
 import { registerAdminGiftCodesTools } from "./gift-codes.js";
 import { registerAdminUsersTools } from "./users.js";
 import { registerAdminLeaderboardTools } from "./leaderboard.js";
+import { registerAdminLeaderboardBoardTools } from "./leaderboard-boards.js";
 import { registerAdminCloudSaveTools } from "./cloud-save.js";
 import { registerAdminFeedbackTools } from "./feedback.js";
 import { registerAdminUserLogsTools } from "./user-logs.js";
@@ -49,6 +50,7 @@ export function registerAllAdminTools(server: McpServer): boolean {
   registerAdminGiftCodesTools(server);
   registerAdminUsersTools(server);
   registerAdminLeaderboardTools(server);
+  registerAdminLeaderboardBoardTools(server);
   registerAdminCloudSaveTools(server);
   registerAdminFeedbackTools(server);
   registerAdminUserLogsTools(server);

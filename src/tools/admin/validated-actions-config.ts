@@ -6,7 +6,8 @@
  * server-owned player state (read and support correction). The server maps
  * the whole prefix to the account-key feature group LEADERBOARD:
  * full-account and LEADERBOARD keys reach every endpoint, project-scoped
- * keys only the rule read and the run list with their own Project API key.
+ * keys only the rules (read, replace, delete) and the run list with their own
+ * Project API key.
  * A state correction made with an Account Key is stored with the caller
  * `account-key:<id>`.
  *
@@ -38,6 +39,9 @@ const RUN_STATUSES = ["OPEN", "EXPIRED", "ACCEPTED", "REJECTED", "FAILED"] as co
 const ERROR_NOTE = "Error results name the server code, for example (HTTP 404, code API_KEY_NOT_FOUND).";
 
 const FULL_SCOPE = "an Account Key with full-account access or the LEADERBOARD feature group; project-scoped keys are denied (403).";
+
+const OWN_PROJECT_SCOPE =
+  "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped key only for its own projectApiKeyId.";
 
 const projectApiKeyIdSchema = z
   .string()
@@ -105,7 +109,7 @@ export function registerAdminValidatedActionsConfigTools(server: McpServer): voi
             "Replaces the whole Validated Actions rule set of one Project API key (score limits, durations, stage rules, soft thresholds and server-owned values).",
           use: "changing the rules: read them with horizon_admin_validated_rules_get, change the rules object, send the complete object here.",
           avoid: "going back to the defaults (use horizon_admin_validated_rules_delete) or small reads (use horizon_admin_validated_rules_get).",
-          requires: FULL_SCOPE,
+          requires: OWN_PROJECT_SCOPE,
           effects:
             "Overwrites the stored rule set; fields left out fall back to their defaults and the old values are gone. New runs use the new rules at once, running tickets are checked against them at submit. Sending the same object again changes nothing.",
           returns: "The same body as horizon_admin_validated_rules_get: {apiKeyId, configured: true, rules, sizeBytes, updatedAt, limits}.",
@@ -148,7 +152,7 @@ export function registerAdminValidatedActionsConfigTools(server: McpServer): voi
           summary: "Deletes the saved Validated Actions rule set of one Project API key, so its runs are checked against the default rules again.",
           use: "a rule set should be reset completely; horizon_admin_validated_rules_get then shows configured false.",
           avoid: "changing single rules (use horizon_admin_validated_rules_set with the edited object).",
-          requires: FULL_SCOPE,
+          requires: OWN_PROJECT_SCOPE,
           effects:
             "Removes the stored rules, including the server-owned value definitions; balances stay stored but values without a definition are no longer listed or credited. Repeating the call changes nothing.",
           returns: "{projectApiKeyId, deleted: true}.",
