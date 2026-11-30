@@ -49,7 +49,9 @@ export function registerAdminLeaderboardTools(server: McpServer): void {
           effects: "None (read only).",
           returns:
             `{entries, totalElements, totalPages, currentPage, pageSize}; each entry has ${ENTRY_FIELDS}. ` +
-            "An empty entries array means no scores match (or the page is past the end).",
+            "An empty entries array means no scores match (or the page is past the end). " +
+            "With leaderboardId and period previous it lists the rows of the board's previous scoring period (only the current and the previous period keep rows).",
+          errors: "400 for a period other than current or previous.",
         },
         ADMIN_AUTH,
       ),
@@ -60,6 +62,17 @@ export function registerAdminLeaderboardTools(server: McpServer): void {
           .optional()
           .describe(
             "UUID of the Project API key whose scores to list (from horizon_admin_projects_list; sent as apiKeyId). Omit for all keys; required for a project-scoped Account Key",
+          ),
+        leaderboardId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("UUID of one board (the id from horizon_admin_leaderboard_boards_list) to list only its rows"),
+        period: z
+          .enum(["current", "previous"])
+          .optional()
+          .describe(
+            "With leaderboardId: current (default) or previous scoring period of a board with a weekly or monthly schedule",
           ),
         page: z.number().int().min(0).default(0).describe("0-based page index (default 0)"),
         size: z
@@ -72,7 +85,12 @@ export function registerAdminLeaderboardTools(server: McpServer): void {
       },
       annotations: READ_ONLY,
     },
-    async ({ projectApiKeyId, page, size }) => {
+    async ({ projectApiKeyId, leaderboardId, period, page, size }) => {
+      if (period && !leaderboardId) {
+        return errorResponse(
+          new Error("period needs a leaderboardId: pick the board with horizon_admin_leaderboard_boards_list."),
+        );
+      }
       const client = getAdminClient();
       if (!client) return noAdminClientResponse();
       try {
@@ -82,6 +100,8 @@ export function registerAdminLeaderboardTools(server: McpServer): void {
         };
         if (projectApiKeyId !== undefined)
           params.apiKeyId = projectApiKeyId;
+        if (leaderboardId !== undefined) params.leaderboardId = leaderboardId;
+        if (period !== undefined) params.period = period;
         const result = await client.get(
           "/api/v1/admin/leaderboard",
           params,

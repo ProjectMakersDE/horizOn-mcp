@@ -60,14 +60,24 @@ export const LIST_LEADERBOARDS_OUTPUT = lenientObject({
         isActive: z.boolean().describe("false when the board is disabled"),
         scoreCount: z.number().describe("Number of entries"),
         validatedOnly: z.boolean().describe("true when only horizon_submit_validated may write scores"),
+        period: z
+          .record(z.string(), z.unknown())
+          .describe("Scoring period and rank rewards: type, weekday, monthDay, hour, current, previous, rewards, nextRewards; left out when never scheduled"),
       }),
     )
     .describe("Boards of the API key"),
   totalElements: z.number().describe("Number of boards"),
 });
 
+/** Range of a scoring period (TASK-1168); left out for boards without a schedule. */
+const periodRange = lenientObject({
+  start: z.string().describe("Period start (ISO-8601, UTC); null since the schedule began"),
+  end: z.string().describe("Period end (ISO-8601, UTC); null when it has no end"),
+}).describe("The scoring period the entries belong to");
+
 export const LEADERBOARD_ENTRIES_OUTPUT = lenientObject({
   entries: z.array(leaderboardEntry).describe("Leaderboard entries in board order"),
+  period: periodRange,
 });
 
 export const USER_RANK_OUTPUT = lenientObject({
@@ -75,6 +85,7 @@ export const USER_RANK_OUTPUT = lenientObject({
   username: z.string().describe("Player display name"),
   score: z.number().describe("Best score of the player on this board"),
   profile,
+  period: periodRange,
 });
 
 export const LOAD_CLOUD_DATA_OUTPUT = lenientObject({

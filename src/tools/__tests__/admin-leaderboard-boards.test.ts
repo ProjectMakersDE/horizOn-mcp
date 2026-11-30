@@ -42,7 +42,7 @@ describe("admin leaderboard board tools over MCP", () => {
     return { url: new URL(url), options };
   }
 
-  it("registers the five board tools with matching annotations", async () => {
+  it("registers the six board tools with matching annotations", async () => {
     const { tools } = await client.listTools();
     const byName = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
     expect(Object.keys(byName).sort()).toEqual([
@@ -50,8 +50,10 @@ describe("admin leaderboard board tools over MCP", () => {
       "horizon_admin_leaderboard_boards_delete",
       "horizon_admin_leaderboard_boards_get",
       "horizon_admin_leaderboard_boards_list",
+      "horizon_admin_leaderboard_boards_rewards_list",
       "horizon_admin_leaderboard_boards_update",
     ]);
+    expect(byName.horizon_admin_leaderboard_boards_rewards_list?.readOnlyHint).toBe(true);
     expect(byName.horizon_admin_leaderboard_boards_list?.readOnlyHint).toBe(true);
     expect(byName.horizon_admin_leaderboard_boards_delete?.destructiveHint).toBe(true);
   });
@@ -120,5 +122,63 @@ describe("admin leaderboard board tools over MCP", () => {
     expect(url.pathname).toBe(`/api/v1/admin/leaderboards/${BOARD_ID}`);
     expect(options.method).toBe("DELETE");
     expect(JSON.parse(result.content[0].text)).toEqual({ boardId: BOARD_ID, deleted: true });
+  });
+  it("creates a board with a weekly period and reward tiers in the body", async () => {
+    const period = { type: "WEEKLY", weekday: 1, hour: 0 };
+    const rewardTiers = [
+      { from: 1, to: 1, values: [{ key: "coins", amount: 1000 }] },
+      { from: 2, to: 10, values: [{ key: "coins", amount: 250 }, { key: "gems", amount: 5 }] },
+    ];
+    await client.callTool({
+      name: "horizon_admin_leaderboard_boards_create",
+      arguments: { projectApiKeyId: PROJECT_KEY, key: "weekly", name: "Weekly", period, rewardTiers },
+    });
+    const { options } = lastCall();
+    expect(JSON.parse(options.body as string)).toEqual({
+      apiKeyId: PROJECT_KEY,
+      key: "weekly",
+      name: "Weekly",
+      sortOrder: "DESC",
+      period,
+      rewardTiers,
+    });
+  });
+
+  it("updates a board to continuous and clears its rewards", async () => {
+    await client.callTool({
+      name: "horizon_admin_leaderboard_boards_update",
+      arguments: { boardId: BOARD_ID, period: { type: "CONTINUOUS" }, rewardTiers: [] },
+    });
+    const { url, options } = lastCall();
+    expect(url.pathname).toBe(`/api/v1/admin/leaderboards/${BOARD_ID}`);
+    expect(JSON.parse(options.body as string)).toEqual({ period: { type: "CONTINUOUS" }, rewardTiers: [] });
+  });
+
+  it("rejects an out of range period or reward tier before calling the server", async () => {
+    for (const args of [
+      { boardId: BOARD_ID, period: { type: "WEEKLY", weekday: 8 } },
+      { boardId: BOARD_ID, period: { type: "MONTHLY", monthDay: 29 } },
+      { boardId: BOARD_ID, period: { type: "DAILY" } },
+      { boardId: BOARD_ID, rewardTiers: [{ from: 1, to: 1, values: [{ key: "coins", amount: 0 }] }] },
+      { boardId: BOARD_ID, rewardTiers: [{ from: 1, to: 1, values: [] }] },
+    ]) {
+      const result = (await client.callTool({ name: "horizon_admin_leaderboard_boards_update", arguments: args })) as TextResult;
+      expect(result.isError, JSON.stringify(args)).toBe(true);
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("lists the reward claims of the previous period", async () => {
+    await client.callTool({
+      name: "horizon_admin_leaderboard_boards_rewards_list",
+      arguments: { boardId: BOARD_ID, projectApiKeyId: PROJECT_KEY },
+    });
+    const { url, options } = lastCall();
+    expect(url.pathname).toBe(`/api/v1/admin/leaderboards/${BOARD_ID}/rewards`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ apiKeyId: PROJECT_KEY });
+    expect(options.method ?? "GET").toBe("GET");
+
+    await client.callTool({ name: "horizon_admin_leaderboard_boards_rewards_list", arguments: { boardId: BOARD_ID } });
+    expect(lastCall().url.search).toBe("");
   });
 });
