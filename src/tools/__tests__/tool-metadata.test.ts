@@ -109,6 +109,8 @@ const PLAYER_TOOLS = [
   "horizon_get_leaderboard_top",
   "horizon_get_user_rank",
   "horizon_get_leaderboard_around",
+  "horizon_get_leaderboard_reward",
+  "horizon_claim_leaderboard_reward",
   "horizon_save_cloud_data",
   "horizon_load_cloud_data",
   "horizon_get_remote_config",
@@ -311,7 +313,7 @@ describe("admin tool metadata", () => {
     const player = registerTools(false);
     const all = registerTools(true);
     const admin = [...all.keys()].filter((name) => !player.has(name));
-    expect(admin.length).toBe(164);
+    expect(admin.length).toBe(165);
     expect(admin.every((name) => name.startsWith("horizon_admin_"))).toBe(true);
   });
 

@@ -169,6 +169,64 @@ Returns entries around the user's position (players ranked near them).
 }
 ```
 
+## Scoring Periods And Rewards
+
+A named board can reset on a schedule and pay rank rewards in Player Values for each ended period. Both are set in the Dashboard or with the admin tools `horizon_admin_leaderboard_boards_create` and `horizon_admin_leaderboard_boards_update` (`period`, `rewardTiers`).
+
+### Schedule
+
+| Field | Values | Meaning |
+|-------|--------|---------|
+| `type` | `CONTINUOUS`, `WEEKLY`, `MONTHLY` | `CONTINUOUS` never resets (on update it removes the schedule) |
+| `weekday` | 1 to 7 | `WEEKLY` reset day, Monday = 1 |
+| `monthDay` | 1 to 28, or 0 | `MONTHLY` reset day, 0 = last day of the month |
+| `hour` | 0 to 23 | Reset hour in UTC (default 0) |
+
+Periods reset at a full hour in UTC. A change of schedule or rewards applies from the next period on: the running period keeps its end and its frozen reward tiers. Only the current and the previous period keep score rows. On boards with a period, equal scores share a rank (1, 1, 3) in lists and for rewards.
+
+`GET /api/v1/app/leaderboards` carries `period` on every board that has or had a schedule: `type`, `weekday`, `monthDay`, `hour`, `current {start, end}`, `previous {start, end, finalAt, standingsFinal}`, `rewards` (current period), `previousRewards`, `nextRewards` and `tieRule: "SHARED_RANK"`. Each reward tier is `{from, to, values: [{key, amount}]}`.
+
+### Reading the previous period
+
+`top`, `rank` and `around` of the multi-board endpoints take `period=current` (default) or `period=previous`. The legacy default-board endpoints do not. Responses of boards with a schedule carry `period: {start, end}` (ISO-8601, UTC; `start` null means since the schedule began, `end` null means no end). `period=previous` on a board without an ended period answers `404` with `"code": "NO_PREVIOUS_PERIOD"`. MCP: pass `period` with `leaderboardKey` to `horizon_get_leaderboard_top`, `horizon_get_user_rank` and `horizon_get_leaderboard_around`.
+
+### Rewards
+
+The previous period becomes final at its end plus the ticket lifetime of the Validated Actions rules (at most 6 hours). Then the server fixes the final ranks and the reward of every player in a tier. The client never sends rank or amounts.
+
+| Operation | Endpoint | MCP tool |
+|-----------|----------|----------|
+| Reward status | `GET /api/v1/app/leaderboards/{boardKey}/reward?userId={userId}` | `horizon_get_leaderboard_reward` |
+| Claim | `POST /api/v1/app/leaderboards/{boardKey}/reward/claim` with `{userId}` | `horizon_claim_leaderboard_reward` |
+
+Both need the player's session (`Authorization: Bearer <accessToken>`).
+
+The status is one of `NONE` (no previous period or no rank in a tier), `PENDING` (not final yet, see `finalAt`), `AVAILABLE` (claim before `claimableUntil`) and `CLAIMED` (`claimedAt`). It also carries `period`, `rank` and `values` when they apply.
+
+```json
+{
+  "status": "AVAILABLE",
+  "period": { "start": "2026-11-23T00:00:00Z", "end": "2026-11-30T00:00:00Z", "finalAt": "2026-11-30T06:00:00Z", "standingsFinal": true },
+  "rank": 2,
+  "values": [{ "key": "coins", "amount": 500 }],
+  "claimableUntil": "2026-12-07T00:00:00Z"
+}
+```
+
+A claim answers `{reward, alreadyClaimed, playerValues}`, where `playerValues` is the player's value state after the claim (same object as `GET /api/v1/app/player-values`). A repeated claim is safe: `alreadyClaimed: true`, nothing is credited again. Unclaimed rewards expire when the following period ends.
+
+| Status | Code | Meaning |
+|--------|------|---------|
+| 404 | `NO_REWARD` | Nothing to claim (no rank in a tier) |
+| 404 | `NO_PREVIOUS_PERIOD` | The board has no ended period yet |
+| 409 | `REWARD_NOT_FINAL` | Standings not final yet: retry after `finalAt` |
+| 409 | `REWARD_CONFLICT` | A parallel claim ran at the same moment: retrying is safe |
+| 429 | | Rate limited like submit: wait for `Retry-After` |
+
+A validated run whose period standings are already final answers `409 PERIOD_CLOSED`; do not retry it.
+
+Admin: `horizon_admin_leaderboard_boards_rewards_list` lists the reward claims of the previous period, `horizon_admin_leaderboard_list` with `leaderboardId` and `period: "previous"` lists its score rows.
+
 ## Code Examples
 
 ### Godot (GDScript)
@@ -284,5 +342,6 @@ curl "https://horizon.pm/api/v1/app/leaderboard/around?userId=user123&range=5" \
 | 401 | Invalid API key | Check `X-API-Key` header |
 | 403 | `VALIDATED_SUBMIT_REQUIRED` | The board is validated only: use Validated Actions (`horizon://docs/validated-actions`) |
 | 403 | `PLAYER_BANNED` | A moderator banned the player from this board; do not retry |
+| 404 | `NO_PREVIOUS_PERIOD` | `period=previous` on a board without an ended period |
 | 404 | User not found on leaderboard | User may not have submitted a score yet |
 | 429 | Rate limit exceeded | Cache data and reduce API calls |
