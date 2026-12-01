@@ -56,7 +56,7 @@ Documentation resources are served directly from the MCP server. No API key requ
 | `horizon://docs/dashboard` | Dashboard workflows, Project and Account Key permissions, SDK settings and cosmetics |
 | `horizon://docs/limits` | Plan quotas and rate-limit behavior |
 | `horizon://docs/self-hosting` | simpleServer compatibility, setup and project content migration |
-| `horizon://docs/leaderboard` | Leaderboard score submission, top entries, user rank, entries around user, player profile per entry, validated only boards, with SDK examples |
+| `horizon://docs/leaderboard` | Leaderboard score submission, top entries, user rank, entries around user, player profile per entry, validated only boards, scoring periods and rank rewards, with SDK examples |
 | `horizon://docs/cloud-save` | Cloud save/load for JSON and binary data, tier size limits, SDK examples |
 | `horizon://docs/remote-config` | Server-side key-value configuration: feature flags, game balance, A/B testing. SDK examples |
 | `horizon://docs/localization` | Server-side localized strings across 15 languages: per-key translations, single/all fetch, available languages. SDK examples |
@@ -102,9 +102,11 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_check_auth` | Check whether a user session is still valid |
 | `horizon_list_leaderboards` | List available leaderboard boards for multi-board calls |
 | `horizon_submit_score` | Submit a score to the leaderboard (403 `VALIDATED_SUBMIT_REQUIRED` on validated only boards) |
-| `horizon_get_leaderboard_top` | Get the top leaderboard entries with each player's profile, optionally by board key |
-| `horizon_get_user_rank` | Get a user's leaderboard rank, optionally by board key |
-| `horizon_get_leaderboard_around` | Get leaderboard entries around a user's position, optionally by board key |
+| `horizon_get_leaderboard_top` | Get the top leaderboard entries with each player's profile, optionally by board key and scoring period |
+| `horizon_get_user_rank` | Get a user's leaderboard rank, optionally by board key and scoring period |
+| `horizon_get_leaderboard_around` | Get leaderboard entries around a user's position, optionally by board key and scoring period |
+| `horizon_get_leaderboard_reward` | Get the player's rank reward of a board's previous scoring period |
+| `horizon_claim_leaderboard_reward` | Claim that reward once (repeat claims credit nothing) |
 | `horizon_save_cloud_data` | Save cloud data for a user, optionally only at an `expectedRevision` (409 on conflict) |
 | `horizon_load_cloud_data` | Load cloud save data for a user, with its `revision` |
 | `horizon_get_remote_config` | Get a single remote config value by key |
@@ -304,8 +306,8 @@ Admin tools carry the same annotations as the player tools: list, get and statis
 | `horizon_admin_emailtemplates_*` | Multilingual email templates with variables |
 | `horizon_admin_giftcodes_*` | Gift code CRUD + revoke |
 | `horizon_admin_users_*` | User management + statistics (no full-list needed) |
-| `horizon_admin_leaderboard_*` | Leaderboard entries + statistics |
-| `horizon_admin_leaderboard_boards_*` | Leaderboard boards: list, create, get, update, delete |
+| `horizon_admin_leaderboard_*` | Leaderboard entries (per board and scoring period) + statistics |
+| `horizon_admin_leaderboard_boards_*` | Leaderboard boards: list, create, get, update (scoring period, rank rewards), delete, reward claims of the previous period |
 | `horizon_admin_cloudsave_*` | Cloud save data + statistics |
 | `horizon_admin_crashes_*` | Crash groups, reports, statistics |
 | `horizon_admin_feedback_*` | Read user feedback |

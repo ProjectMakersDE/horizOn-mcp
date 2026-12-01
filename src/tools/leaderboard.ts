@@ -39,6 +39,55 @@ const USER_ID_DESCRIPTION = "Player user ID (UUID) from horizon_signup_* or hori
 
 const UNKNOWN_BOARD = "404 for an unknown leaderboardKey: list valid keys with horizon_list_leaderboards.";
 
+/**
+ * Scoring periods (TASK-1168). Only the V2 board paths take `period`; the
+ * legacy default-board paths do not.
+ */
+const periodSchema = z
+  .enum(["current", "previous"])
+  .optional()
+  .describe(
+    "Scoring period to read: current (default) or previous (the period that ended last, on boards with a weekly or monthly schedule). Needs leaderboardKey",
+  );
+
+const PERIOD_RETURNS =
+  "On boards with a schedule the result also carries period {start, end} (ISO-8601, UTC) and equal scores share a rank (1, 1, 3).";
+
+const PERIOD_ERRORS =
+  "404 NO_PREVIOUS_PERIOD for period previous when the board has no ended period yet: read the current period instead. " +
+  "400 for any other period value.";
+
+const PERIOD_NEEDS_KEY =
+  "period needs a leaderboardKey: scoring periods exist only on named boards (list them with horizon_list_leaderboards).";
+
+function periodWithoutKey(): ReturnType<typeof errorResponse> {
+  return errorResponse(new Error(PERIOD_NEEDS_KEY));
+}
+
+/** Adds `period` to the query of a V2 read when it was given. */
+function withPeriod(params: Record<string, string>, period?: string): Record<string, string> {
+  return period ? { ...params, period } : params;
+}
+
+const requiredLeaderboardKeySchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9_-]+$/, "Lowercase alphanumeric with - or _")
+  .describe("Board key from horizon_list_leaderboards (1 to 64 characters: a-z, 0-9, _ and -). Rewards exist only on named boards");
+
+const SESSION_TOKEN_DESCRIPTION =
+  "accessToken from horizon_signin_email or horizon_signin_anonymous for this userId; sent as a Bearer session";
+
+const REWARD_STATUS =
+  "{status, period {start, end, finalAt, standingsFinal}, rank, values [{key, amount}], finalAt, claimableUntil, claimedAt}; fields that do not apply are left out. " +
+  "status NONE: no previous period or no rank in a reward tier. PENDING: the period ended but its standings are not final yet (see finalAt). " +
+  "AVAILABLE: claim it with horizon_claim_leaderboard_reward before claimableUntil. CLAIMED: already credited (claimedAt).";
+
+const REWARD_RULES =
+  "The server alone decides rank and amounts from the final standings of the previous period; the client never sends them. " +
+  "An unclaimed reward expires when the following period ends.";
+
 function topPath(leaderboardKey?: string): string {
   return leaderboardKey
     ? `/api/v1/app/leaderboards/${encodeURIComponent(leaderboardKey)}/top`
@@ -70,7 +119,9 @@ export function registerLeaderboardTools(server: McpServer): void {
         effects: "None (read only).",
         returns:
           "{boards: [{key, name, sortOrder, isActive, scoreCount, validatedOnly}], totalElements}. Pass a key as leaderboardKey to the submit, top, rank and around tools; without it they use the default board. " +
-          "validatedOnly true means scores are accepted only through horizon_start_run plus horizon_submit_validated.",
+          "validatedOnly true means scores are accepted only through horizon_start_run plus horizon_submit_validated. " +
+          "A board with a scoring period also carries period {type (CONTINUOUS, WEEKLY or MONTHLY), weekday, monthDay, hour (UTC), current {start, end}, previous {start, end, finalAt, standingsFinal}, rewards, previousRewards, nextRewards, tieRule}; " +
+          "each reward tier is {from, to, values: [{key, amount}]}. Read the previous period with period previous on the top, rank and around tools, and its reward with horizon_get_leaderboard_reward.",
       }),
       inputSchema: {},
       outputSchema: LIST_LEADERBOARDS_OUTPUT,
@@ -152,8 +203,8 @@ export function registerLeaderboardTools(server: McpServer): void {
         effects: "None (read only).",
         returns:
           "{entries: [{position, username, score, profile}]} in board order. When the userId is not among them, the player's own entry with the real position is added at the end. An empty board returns an empty list. " +
-          PROFILE_NOTE,
-        errors: UNKNOWN_BOARD,
+          PROFILE_NOTE + " " + PERIOD_RETURNS,
+        errors: UNKNOWN_BOARD + " " + PERIOD_ERRORS,
       }),
       inputSchema: {
         userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
@@ -165,19 +216,21 @@ export function registerLeaderboardTools(server: McpServer): void {
           .default(10)
           .describe("Number of top entries to return, 1 to 100 (default 10)"),
         leaderboardKey: leaderboardKeySchema,
+        period: periodSchema,
       },
       outputSchema: LEADERBOARD_ENTRIES_OUTPUT,
       annotations: READ_ONLY,
     },
-    async ({ userId, limit, leaderboardKey }) => {
+    async ({ userId, limit, leaderboardKey, period }) => {
+      if (period && !leaderboardKey) return periodWithoutKey();
       const client = createApiClientFromEnv();
       if (!client) return noApiKeyResponse();
 
       try {
-        const result = await client.get(topPath(leaderboardKey), {
-          userId,
-          limit: String(limit),
-        });
+        const result = await client.get(
+          topPath(leaderboardKey),
+          withPeriod({ userId, limit: String(limit) }, period),
+        );
         return structuredResponse(result);
       } catch (error) {
         return errorResponse(error);
@@ -196,22 +249,26 @@ export function registerLeaderboardTools(server: McpServer): void {
         avoid: "a list of entries (use horizon_get_leaderboard_top or horizon_get_leaderboard_around).",
         requires: "a userId from horizon_signup_* or horizon_signin_*; no session token.",
         effects: "None (read only).",
-        returns: "{position, username, score, profile}. " + PROFILE_NOTE,
-        errors: "404 when the player has no score on this board yet (submit one first) or the leaderboardKey is unknown (check horizon_list_leaderboards).",
+        returns: "{position, username, score, profile}. " + PROFILE_NOTE + " " + PERIOD_RETURNS,
+        errors:
+          "404 when the player has no score on this board (or in the chosen period) yet (submit one first) or the leaderboardKey is unknown (check horizon_list_leaderboards). " +
+          PERIOD_ERRORS,
       }),
       inputSchema: {
         userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
         leaderboardKey: leaderboardKeySchema,
+        period: periodSchema,
       },
       outputSchema: USER_RANK_OUTPUT,
       annotations: READ_ONLY,
     },
-    async ({ userId, leaderboardKey }) => {
+    async ({ userId, leaderboardKey, period }) => {
+      if (period && !leaderboardKey) return periodWithoutKey();
       const client = createApiClientFromEnv();
       if (!client) return noApiKeyResponse();
 
       try {
-        const result = await client.get(rankPath(leaderboardKey), { userId });
+        const result = await client.get(rankPath(leaderboardKey), withPeriod({ userId }, period));
         return structuredResponse(result);
       } catch (error) {
         return errorResponse(error);
@@ -230,8 +287,8 @@ export function registerLeaderboardTools(server: McpServer): void {
         avoid: "the global top list (use horizon_get_leaderboard_top) or the position alone (use horizon_get_user_rank).",
         requires: "a userId from horizon_signup_* or horizon_signin_*; no session token.",
         effects: "None (read only).",
-        returns: "{entries: [{position, username, score, profile}]} in board order. " + PROFILE_NOTE,
-        errors: UNKNOWN_BOARD,
+        returns: "{entries: [{position, username, score, profile}]} in board order. " + PROFILE_NOTE + " " + PERIOD_RETURNS,
+        errors: UNKNOWN_BOARD + " " + PERIOD_ERRORS,
       }),
       inputSchema: {
         userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
@@ -243,20 +300,106 @@ export function registerLeaderboardTools(server: McpServer): void {
           .default(10)
           .describe("How many entries around the player to return, 1 to 50 (default 10)"),
         leaderboardKey: leaderboardKeySchema,
+        period: periodSchema,
       },
       outputSchema: LEADERBOARD_ENTRIES_OUTPUT,
       annotations: READ_ONLY,
     },
-    async ({ userId, range, leaderboardKey }) => {
+    async ({ userId, range, leaderboardKey, period }) => {
+      if (period && !leaderboardKey) return periodWithoutKey();
       const client = createApiClientFromEnv();
       if (!client) return noApiKeyResponse();
 
       try {
-        const result = await client.get(aroundPath(leaderboardKey), {
-          userId,
-          range: String(range),
-        });
+        const result = await client.get(
+          aroundPath(leaderboardKey),
+          withPeriod({ userId, range: String(range) }, period),
+        );
         return structuredResponse(result);
+      } catch (error) {
+        return errorResponse(error);
+      }
+    },
+  );
+
+  // --- Reward of the previous period (TASK-1168) ---
+  server.registerTool(
+    "horizon_get_leaderboard_reward",
+    {
+      title: "Get Leaderboard Reward",
+      description: describeTool({
+        summary: "Returns the player's rank reward of the previous scoring period of a board: none, pending, available to claim, or already claimed.",
+        use: "a weekly or monthly period ended and the game wants to show 'you placed 3rd, claim 500 coins'; call it before horizon_claim_leaderboard_reward.",
+        avoid: "crediting the reward (use horizon_claim_leaderboard_reward) or the final standings (use horizon_get_leaderboard_top with period previous).",
+        requires: SESSION_REQUIRED,
+        effects: "None (read only).",
+        returns: REWARD_STATUS + " " + REWARD_RULES,
+        errors: UNKNOWN_BOARD + " " + SESSION_ERRORS,
+      }),
+      inputSchema: {
+        leaderboardKey: requiredLeaderboardKeySchema,
+        userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
+        sessionToken: z.string().min(1).max(256).describe(SESSION_TOKEN_DESCRIPTION),
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ leaderboardKey, userId, sessionToken }) => {
+      const client = createApiClientFromEnv();
+      if (!client) return noApiKeyResponse();
+
+      try {
+        const result = await client.get(
+          `/api/v1/app/leaderboards/${encodeURIComponent(leaderboardKey)}/reward`,
+          { userId },
+          sessionHeaders(sessionToken),
+        );
+        return jsonResponse(result);
+      } catch (error) {
+        return errorResponse(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "horizon_claim_leaderboard_reward",
+    {
+      title: "Claim Leaderboard Reward",
+      description: describeTool({
+        summary: "Claims the player's rank reward of the previous scoring period and credits its Player Values exactly once.",
+        use: "horizon_get_leaderboard_reward reports status AVAILABLE.",
+        avoid: "checking whether a reward exists (use horizon_get_leaderboard_reward) or changing values by hand (use horizon_adjust_player_value).",
+        requires: SESSION_REQUIRED,
+        effects:
+          "Credits every value of the reward to the player's Player Values once. A repeated claim is safe: it returns alreadyClaimed true and credits nothing. " +
+          REWARD_RULES,
+        returns:
+          "{reward, alreadyClaimed, playerValues}: reward is " + REWARD_STATUS + " playerValues is the player's value state after the claim, the same object horizon_get_player_values returns.",
+        errors:
+          "404 NO_REWARD: no previous period or no rank in a reward tier, nothing to claim. " +
+          "409 REWARD_NOT_FINAL: the standings are not final yet, retry after finalAt from horizon_get_leaderboard_reward. " +
+          "409 REWARD_CONFLICT: a parallel claim ran at the same moment, retrying is safe. " +
+          "404 NO_PREVIOUS_PERIOD: the board has no ended period yet. " +
+          UNKNOWN_BOARD + " " +
+          SESSION_ERRORS,
+      }),
+      inputSchema: {
+        leaderboardKey: requiredLeaderboardKeySchema,
+        userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
+        sessionToken: z.string().min(1).max(256).describe(SESSION_TOKEN_DESCRIPTION),
+      },
+      annotations: IDEMPOTENT_WRITE,
+    },
+    async ({ leaderboardKey, userId, sessionToken }) => {
+      const client = createApiClientFromEnv();
+      if (!client) return noApiKeyResponse();
+
+      try {
+        const result = await client.post(
+          `/api/v1/app/leaderboards/${encodeURIComponent(leaderboardKey)}/reward/claim`,
+          { userId },
+          sessionHeaders(sessionToken),
+        );
+        return jsonResponse(result);
       } catch (error) {
         return errorResponse(error);
       }
