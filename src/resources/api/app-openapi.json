@@ -89,6 +89,9 @@
               "$ref": "#/components/schemas/SimpleLeaderboardEntry"
             },
             "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodRange"
           }
         },
         "required": [
@@ -103,6 +106,9 @@
               "$ref": "#/components/schemas/SimpleLeaderboardEntry"
             },
             "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodRange"
           }
         },
         "required": [
@@ -112,6 +118,9 @@
       },
       "AppUserRankResponse": {
         "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodRange"
+          },
           "position": {
             "format": "int64",
             "type": "integer"
@@ -323,6 +332,18 @@
         },
         "required": [
           "sessionToken",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "ClaimLeaderboardRewardRequest": {
+        "properties": {
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
           "userId"
         ],
         "type": "object"
@@ -1070,6 +1091,62 @@
         ],
         "type": "object"
       },
+      "LeaderboardPeriodInfo": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/PeriodRange"
+          },
+          "hour": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "monthDay": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextRewards": {
+            "items": {
+              "$ref": "#/components/schemas/RewardTierView"
+            },
+            "type": "array"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/PeriodRange"
+          },
+          "previousRewards": {
+            "items": {
+              "$ref": "#/components/schemas/RewardTierView"
+            },
+            "type": "array"
+          },
+          "rewards": {
+            "items": {
+              "$ref": "#/components/schemas/RewardTierView"
+            },
+            "type": "array"
+          },
+          "tieRule": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "CONTINUOUS",
+              "WEEKLY",
+              "MONTHLY"
+            ],
+            "type": "string"
+          },
+          "weekday": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tieRule",
+          "type"
+        ],
+        "type": "object"
+      },
       "LeaderboardResponse": {
         "properties": {
           "apiKeyId": {
@@ -1104,6 +1181,9 @@
           "name": {
             "type": "string"
           },
+          "period": {
+            "$ref": "#/components/schemas/LeaderboardPeriodInfo"
+          },
           "scoreCount": {
             "format": "int64",
             "type": "integer"
@@ -1133,6 +1213,42 @@
           "sortOrder",
           "updatedAt",
           "validatedOnly"
+        ],
+        "type": "object"
+      },
+      "LeaderboardRewardStatus": {
+        "properties": {
+          "claimableUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "claimedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finalAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodRange"
+          },
+          "rank": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/RewardValueView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
@@ -1483,6 +1599,26 @@
           "userId",
           "visibility"
         ],
+        "type": "object"
+      },
+      "PeriodRange": {
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finalAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "standingsFinal": {
+            "type": "boolean"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "PlayerProfileLimitsView": {
@@ -1871,6 +2007,46 @@
         "required": [
           "newPassword",
           "token"
+        ],
+        "type": "object"
+      },
+      "RewardTierView": {
+        "properties": {
+          "from": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "to": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/RewardValueView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "values"
+        ],
+        "type": "object"
+      },
+      "RewardValueView": {
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "key"
         ],
         "type": "object"
       },
@@ -5048,6 +5224,15 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "description": "'current' (default) or 'previous' scoring period (TASK-1168)",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5088,6 +5273,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "'current' (default) or 'previous' scoring period (TASK-1168)",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5103,6 +5297,89 @@
           }
         },
         "summary": "Get user rank on a specific board",
+        "tags": [
+          "Leaderboard"
+        ]
+      }
+    },
+    "/api/v1/app/leaderboards/{boardKey}/reward": {
+      "get": {
+        "description": "Status NONE, PENDING (standings not final yet), AVAILABLE or CLAIMED. Needs the player's Bearer session.",
+        "operationId": "getReward",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "boardKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardRewardStatus"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The player's reward of the previous scoring period",
+        "tags": [
+          "Leaderboard"
+        ]
+      }
+    },
+    "/api/v1/app/leaderboards/{boardKey}/reward/claim": {
+      "post": {
+        "description": "Credits every player value of the reward exactly once. A repeated claim returns alreadyClaimed=true and credits nothing. Needs the player's Bearer session.",
+        "operationId": "claimReward",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "boardKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimLeaderboardRewardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Claim the player's reward of the previous scoring period",
         "tags": [
           "Leaderboard"
         ]
@@ -5171,6 +5448,15 @@
               "default": 100,
               "format": "int32",
               "type": "integer"
+            }
+          },
+          {
+            "description": "'current' (default) or 'previous' scoring period (TASK-1168)",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
