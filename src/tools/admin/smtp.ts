@@ -18,6 +18,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
+import { emailAddress } from "../tool-helpers.js";
 import {
   getAdminClient,
   noAdminClientResponse,
@@ -106,9 +107,7 @@ export function registerAdminSmtpTools(server: McpServer): void {
           .describe(
             "SMTP login password in cleartext; stored server side and never returned. Pass an empty string to keep the stored password (required on the first save)",
           ),
-        fromEmail: z
-          .string()
-          .email()
+        fromEmail: emailAddress
           .describe("Default sender address of player emails, e.g. noreply@example.com; a template's fromEmail overrides it"),
         fromName: z
           .string()
@@ -184,9 +183,7 @@ export function registerAdminSmtpTools(server: McpServer): void {
           .string()
           .optional()
           .describe("SMTP login password to test; an empty string uses the stored password. Required when host is given"),
-        fromEmail: z
-          .string()
-          .email()
+        fromEmail: emailAddress
           .optional()
           .describe("Sender address to test. Required when host is given"),
         fromName: z

@@ -418,4 +418,24 @@ describe("tool metadata over the MCP protocol", () => {
     expect(result.structuredContent).toEqual(body);
     await client.close();
   });
+
+  it("advertises tool patterns without lookarounds for RE2-based MCP clients", async () => {
+    vi.stubEnv("HORIZON_ACCOUNT_API_KEY", "fixture-account-key");
+    const client = await connect();
+    try {
+      const { tools } = await client.listTools();
+      expect(tools.some((tool) => tool.name === "horizon_admin_smtp_save")).toBe(true);
+
+      for (const tool of tools) {
+        JSON.stringify([tool.inputSchema, tool.outputSchema], (key, value: unknown) => {
+          if (key === "pattern" && typeof value === "string") {
+            expect(value, tool.name).not.toMatch(/\(\?(?:[!=]|<[!=])/);
+          }
+          return value;
+        });
+      }
+    } finally {
+      await client.close();
+    }
+  });
 });

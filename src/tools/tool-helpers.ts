@@ -2,7 +2,13 @@
  * Shared helpers for tool handlers.
  */
 
+import { z } from "zod/v4";
 import { HorizonApiError } from "./api-client.js";
+
+// Zod's default email regex uses lookaheads, which RE2-based MCP clients reject.
+export const emailAddress = z.string().email({
+  pattern: /^([A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/,
+});
 
 type ToolContent = { type: "text"; text: string };
 type ToolResult = { content: ToolContent[]; isError?: boolean; structuredContent?: Record<string, unknown> };

@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 import { createApiClientFromEnv, sessionHeaders } from "./api-client.js";
 import { describeTool, noApiKeyResponse, errorResponse, jsonResponse, READ_ONLY, IDEMPOTENT_WRITE, SESSION_REQUIRED, SESSION_ERRORS } from "./tool-helpers.js";
 
-export const achievementKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,23}$(?![\s\S])/)
+export const achievementKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,23}$/)
   .describe("Stable configured achievement key; never replace it to retry an unlock");
 const session = {
   userId: z.string().uuid().describe("Signed-in player UUID matching the session"),
@@ -22,7 +22,7 @@ export function registerAchievementsTools(server: McpServer): void {
       effects: "None (read only). Does not grant anything.",
       returns: "{userId,revision,definitionVersion,definitions,progress,limits,serverTime}. definitions=null retains matching cached definitions; [] clears them. Scope caches to host/project/player/session. Compact progress has rewardState=complete, nullable unknown unlockedAt and no pendingReward/inboxEntryId copy. Legacy unsettled originals remain visible until verified cold settlement.", errors,
     }),
-    inputSchema: { ...session, definitionVersion: z.string().regex(/^[a-f0-9]{64}$(?![\s\S])/).optional().describe("Opaque version from the matching cached snapshot; omit for full definitions") },
+    inputSchema: { ...session, definitionVersion: z.string().regex(/^[a-f0-9]{64}$/).optional().describe("Opaque version from the matching cached snapshot; omit for full definitions") },
     annotations: READ_ONLY,
   }, async ({ userId, sessionToken, definitionVersion }) => {
     const client = createApiClientFromEnv(); if (!client) return noApiKeyResponse();

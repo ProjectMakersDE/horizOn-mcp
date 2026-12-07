@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 
-export const itemKey = z.string().min(1).max(64).regex(/^[a-z][a-z0-9_]*$(?![\s\S])/).describe("Permanent lowercase key, letters/digits/underscore, starting with a letter");
+export const itemKey = z.string().min(1).max(64).regex(/^[a-z][a-z0-9_]*$/).describe("Permanent lowercase key, letters/digits/underscore, starting with a letter");
 export const itemInteger = z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
 export const itemRevision = itemInteger.min(0).describe("Exact reviewed revision; never refresh and substitute automatically");
 const unicode = z.string().refine(value => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value), "Unpaired Unicode surrogate");

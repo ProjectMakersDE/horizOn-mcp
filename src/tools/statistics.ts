@@ -5,8 +5,8 @@ import { describeTool, errorResponse, noApiKeyResponse, structuredResponse, READ
 
 export const STATISTICS_PATH = "/api/v1/app/statistics";
 export const statisticInteger = z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
-export const statisticKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,23}$(?![\s\S])/);
-export const statisticOperation = z.string().regex(/^[0-9]{13}:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$(?![\s\S])/).describe("Original durable <13-digit Unix milliseconds>:<UUID> operation ID; reuse unchanged on retry");
+export const statisticKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,23}$/);
+export const statisticOperation = z.string().regex(/^[0-9]{13}:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/).describe("Original durable <13-digit Unix milliseconds>:<UUID> operation ID; reuse unchanged on retry");
 export const statisticDefinition = z.object({
   key: statisticKey,
   name: z.string().min(1).max(80).refine(value => Buffer.byteLength(value, "utf8") <= 80, "Name exceeds 80 UTF-8 bytes"),

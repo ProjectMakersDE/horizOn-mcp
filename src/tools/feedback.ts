@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import { createApiClientFromEnv } from "./api-client.js";
-import { noApiKeyResponse, errorResponse, jsonResponse, describeTool, ADDITIVE_WRITE } from "./tool-helpers.js";
+import { noApiKeyResponse, errorResponse, jsonResponse, describeTool, emailAddress, ADDITIVE_WRITE } from "./tool-helpers.js";
 
 export function registerFeedbackTools(server: McpServer): void {
   server.registerTool("horizon_submit_feedback", {
@@ -20,7 +20,7 @@ export function registerFeedbackTools(server: McpServer): void {
       title: z.string().min(1).max(100).describe("Short summary shown in the dashboard list (1 to 100 characters)"),
       message: z.string().min(1).max(2048).describe("Full feedback text (1 to 2048 characters)"),
       category: z.string().max(50).optional().describe("Free text category (max 50 characters); the horizOn SDKs use BUG, FEATURE and GENERAL. Omit for none"),
-      email: z.string().email().optional().describe("Contact email address for a reply, if the player wants one"),
+      email: emailAddress.optional().describe("Contact email address for a reply, if the player wants one"),
       deviceInfo: z.string().max(500).optional().describe("Device and OS details for bug reports, for example 'Pixel 8, Android 14' (max 500 characters)"),
     },
     annotations: ADDITIVE_WRITE,

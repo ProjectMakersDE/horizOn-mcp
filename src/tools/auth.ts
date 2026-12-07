@@ -7,6 +7,7 @@ import {
   jsonResponse,
   structuredResponse,
   describeTool,
+  emailAddress,
   ADDITIVE_WRITE,
   IDEMPOTENT_WRITE,
   DESTRUCTIVE_WRITE,
@@ -86,7 +87,7 @@ export function registerAuthTools(server: McpServer): void {
       errors: "409 when the email already belongs to an account: sign in with horizon_signin_email instead. 400 for an invalid email, a password outside 8 to 128 characters or a common password, or a bad name: fix the value and retry.",
     }),
     inputSchema: {
-      email: z.string().email().max(40).describe("Player email address (valid format, max 40 characters); must not be registered yet"),
+      email: emailAddress.max(40).describe("Player email address (valid format, max 40 characters); must not be registered yet"),
       password: z.string().min(8).max(128).describe("Password, 8 to 128 characters; common passwords such as \"password1\" are rejected. Sent to the API only, never returned"),
       displayName: z.string().max(30).describe("Display name shown on leaderboards (max 30 characters)"),
       includeRefreshToken: includeRefreshTokenSchema,
@@ -122,7 +123,7 @@ export function registerAuthTools(server: McpServer): void {
       errors: "401 INVALID_CREDENTIALS for wrong credentials. 403 USER_NOT_VERIFIED requires horizon_verify_email first. Use horizon_forgot_password only when the player requests recovery.",
     }),
     inputSchema: {
-      email: z.string().email().max(40).describe("Email address the account was registered with (max 40 characters)"),
+      email: emailAddress.max(40).describe("Email address the account was registered with (max 40 characters)"),
       password: z.string().min(1).max(128).describe("Account password (max 128 characters); sent to the API only, never returned"),
       includeRefreshToken: includeRefreshTokenSchema,
     },
@@ -374,7 +375,7 @@ export function registerAuthTools(server: McpServer): void {
     inputSchema: {
       userId: userIdSchema,
       sessionToken: sessionTokenSchema,
-      email: z.string().email().max(40).describe("Player email address (valid format, max 40 characters); must not be registered yet"),
+      email: emailAddress.max(40).describe("Player email address (valid format, max 40 characters); must not be registered yet"),
       password: z.string().min(8).max(128).describe("Password, 8 to 128 characters; common passwords are rejected. Sent to the API only, never returned"),
       preferredLanguage: preferredLanguageSchema,
     },
@@ -478,7 +479,7 @@ export function registerAuthTools(server: McpServer): void {
       returns: "empty HTTP 200 represented as null regardless of whether the email exists; it does not prove delivery or account existence.",
       errors: "400 for an invalid email; common API errors are surfaced without attempting automatic retries.",
     }),
-    inputSchema: { email: z.string().email().max(254).describe("Player's email address for the explicitly requested password recovery (max 254 characters)") },
+    inputSchema: { email: emailAddress.max(254).describe("Player's email address for the explicitly requested password recovery (max 254 characters)") },
     annotations: ADDITIVE_WRITE,
   }, async ({ email }) => {
     const client = createApiClientFromEnv();
