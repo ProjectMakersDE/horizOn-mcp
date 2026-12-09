@@ -38,7 +38,7 @@ const RUN_STATUSES = ["OPEN", "EXPIRED", "ACCEPTED", "REJECTED", "FAILED"] as co
 
 const ERROR_NOTE = "Error results name the server code, for example (HTTP 404, code API_KEY_NOT_FOUND).";
 
-const FULL_SCOPE = "an Account Key with full-account access or the LEADERBOARD feature group; project-scoped keys are denied (403).";
+const FULL_SCOPE = "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const OWN_PROJECT_SCOPE =
   "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped key only for its own projectApiKeyId.";

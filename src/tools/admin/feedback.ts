@@ -90,7 +90,7 @@ export function registerAdminFeedbackTools(server: McpServer): void {
           use: "reading one entry in full after finding it with horizon_admin_feedback_list.",
           avoid: "browsing the inbox (use horizon_admin_feedback_list).",
           requires:
-            "id from horizon_admin_feedback_list; an Account Key with full-account access or the FEEDBACK feature group; project-scoped keys are denied (403) for this call.",
+            "id from horizon_admin_feedback_list; an Account Key with full-account access or the FEEDBACK feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).",
           effects: "None (read only).",
           returns: `One entry: ${FEEDBACK_FIELDS}.`,
           errors: "404 FEEDBACK_NOT_FOUND for an unknown id: look it up with horizon_admin_feedback_list.",

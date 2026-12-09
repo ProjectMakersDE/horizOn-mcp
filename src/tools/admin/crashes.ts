@@ -32,7 +32,7 @@ const GROUP_STATUSES = ["OPEN", "RESOLVED", "REGRESSED"] as const;
 const CRASH_TYPES = ["CRASH", "NON_FATAL", "ANR"] as const;
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the CRASH_REPORTING feature group; project-scoped keys are denied (403) for this call.";
+  "an Account Key with full-account access or the CRASH_REPORTING feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const GROUP_FIELDS =
   "id, apiKeyId, fingerprint, title, status (OPEN, RESOLVED, REGRESSED), type (CRASH, NON_FATAL, ANR), firstSeenAt, lastSeenAt, occurrenceCount, affectedUserCount, " +

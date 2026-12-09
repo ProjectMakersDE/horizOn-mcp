@@ -285,7 +285,7 @@ Both can be set together or individually. Admin tools only register when the acc
 
 Account Keys inherit your account's tier (FREE/BASIC/PLUS/PRO/ENTERPRISE) -- they grant no extra privileges. A key can be full-account, limited to a single Project API Key, limited to selected feature groups, or both. Platform-admin-only endpoints (Blog, Banner, System-Config) are automatically unreachable. A handful of ultra-sensitive endpoints (account deletion, credentials change, key management itself, subscription cancel) require a dashboard session and cannot be called via an Account Key.
 
-When a key is project-scoped, the backend enforces that scope on direct HTTP calls too. Account-wide endpoints or ID-only endpoints that cannot prove project context are rejected for project-scoped keys.
+When a key is project-scoped, the backend enforces that scope on direct HTTP calls too. Account-wide endpoints and Project API key management are rejected for project-scoped keys. ID-only endpoints answer 404 for a record of another project.
 
 ### Tool Groups
 

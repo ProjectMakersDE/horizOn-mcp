@@ -8,9 +8,8 @@
  * delete (single, by key, and bulk) and inspect the per-key limits from the
  * MCP surface.
  *
- * The server's account-key scope filter maps no feature group to this
- * prefix, so only full-account Account Keys reach it: keys with a feature
- * or project scope are denied (403).
+ * The server's account-key scope filter maps the feature group LOCALIZATION
+ * to this prefix (TASK-1181). Project-scoped keys reach only their own project.
  *
  * All tools require HORIZON_ACCOUNT_API_KEY.
  */
@@ -49,7 +48,7 @@ const SUPPORTED_LANGUAGES = [
 const SUPPORTED_LANGUAGES_HINT = SUPPORTED_LANGUAGES.join(", ");
 
 const SCOPE =
-  "an Account Key with full-account access; Account Keys limited to feature groups or one project are denied (403) for every localization admin call.";
+  "an Account Key with full-account access or the LOCALIZATION feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const ENTRY_FIELDS =
   "id, accountId, apiKeyId, apiKeyName, localizationKey, translations ({language: value}), languageCount, totalLength, isActive, createdAt, updatedAt";

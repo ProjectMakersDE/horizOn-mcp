@@ -7,7 +7,7 @@
  * delete. The server maps the whole prefix to the account-key feature group
  * LEADERBOARD: full-account and LEADERBOARD keys reach every endpoint,
  * project-scoped keys the list, get, log download and package export with
- * their own Project API key (projectApiKeyId); delete stays denied for them.
+ * their own Project API key (projectApiKeyId); delete too since TASK-1181.
  *
  * Board keys are only unique within one Project API key, so the list sends a
  * leaderboardKey only together with projectApiKeyId (the server answers
@@ -54,7 +54,7 @@ export function packageFileName(runId: string): string {
 }
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the LEADERBOARD feature group; project-scoped keys are denied (403) for ID-based calls.";
+  "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const SCOPE_READ_BY_ID =
   "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped key must pass its own projectApiKeyId (the run must belong to it, else 404).";

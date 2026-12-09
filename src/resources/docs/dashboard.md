@@ -20,12 +20,13 @@ role or bypass quota checks.
 Account Keys can be unrestricted, limited to one Project API Key, limited to feature
 groups, or both. For scoped calls, pass the selected project using the exact query,
 path or body field that the tool documents. Adding a random `apiKeyId` to an
-unsupported endpoint does not make it project-scoped. Some ID-only endpoints cannot
-prove project scope and are refused. `ACCOUNT_KEY_SCOPE_FORBIDDEN` requires checking
+unsupported endpoint does not make it project-scoped. ID-only endpoints check the
+record's project on the server and answer 404 for a record of another project.
+`ACCOUNT_KEY_SCOPE_FORBIDDEN` requires checking
 the key and route, not switching automatically to an unrestricted key.
 
-Project-scoped Account Keys cannot change Project API Keys or access account-wide
-SMTP settings. Feature scopes are coarse groups, not read-only permissions. A key
+Project-scoped Account Keys reach every admin call of their own project. They cannot
+change Project API Keys or access account-wide settings (SMTP, LLM settings, account). Feature scopes are coarse groups, not read-only permissions. A key
 allowed a group can reach the writes the server permits in that group.
 
 ## MCP tools and Dashboard operations

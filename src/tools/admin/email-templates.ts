@@ -41,7 +41,7 @@ const PLAN_NOTE =
   "Email templates are not available on the FREE plan (403 Feature Not Available): upgrade the account plan.";
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the EMAIL_TEMPLATES feature group; project-scoped keys are denied (403) for this ID-based call.";
+  "an Account Key with full-account access or the EMAIL_TEMPLATES feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 export function registerAdminEmailTemplatesTools(server: McpServer): void {
   server.registerTool(

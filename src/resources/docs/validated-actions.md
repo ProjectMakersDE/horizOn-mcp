@@ -214,7 +214,7 @@ The server requests the input log of a run when the run became the player's row 
 
 ### Admin evidence review
 
-Dashboard session or account API key (`X-Account-API-Key`, feature group `LEADERBOARD`). Project-scoped account keys reach the list, the record metadata, the log download and the package export with their own `apiKeyId`; delete stays denied for them.
+Dashboard session or account API key (`X-Account-API-Key`, feature group `LEADERBOARD`). Project-scoped account keys reach the list, the record metadata, the log download, the package export and delete with their own `apiKeyId`; a run of another project answers 404.
 
 | Method and path | Description |
 |---|---|

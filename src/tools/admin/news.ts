@@ -9,7 +9,7 @@
  * The server maps the prefix to the account-key feature group NEWS.
  * Project-scoped Account Keys reach list (with their projectApiKeyId),
  * create, and the item calls get, update, publish and unpublish (news of
- * another project answers 404); delete and statistics are denied for them.
+ * another project answers 404); delete and statistics too since TASK-1181.
  *
  * All tools require HORIZON_ACCOUNT_API_KEY.
  */
@@ -48,7 +48,7 @@ const SCOPE_ITEM =
   "an Account Key with full-account access or the NEWS feature group; a project-scoped Account Key only for news of its own Project API key (other news answers 404).";
 
 const SCOPE_ACCOUNT_WIDE =
-  "an Account Key with full-account access or the NEWS feature group; project-scoped Account Keys are denied (403).";
+  "an Account Key with full-account access or the NEWS feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const NEWS_FIELDS =
   "id, accountId, apiKeyId, titles, messages, releaseDate, isPublished, isScheduled, publishedAt, isActive, languageCount, createdAt, updatedAt";

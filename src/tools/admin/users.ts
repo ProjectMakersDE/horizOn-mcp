@@ -26,7 +26,7 @@ import {
 } from "./_utils.js";
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the USERS feature group; project-scoped keys are denied (403) for this call.";
+  "an Account Key with full-account access or the USERS feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const KEY_ERRORS =
   "403 with No API key found, API key does not belong to the current account or API key is not valid (revoked, expired, or inactive): pass an active projectApiKeyId from horizon_admin_projects_list.";
