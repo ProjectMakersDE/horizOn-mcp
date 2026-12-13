@@ -105,7 +105,7 @@ describe("matches through real MCP protocol transport",()=>{
   vi.stubEnv("HORIZON_API_KEY","");expect((await call("get_matches",session)).isError).toBe(true);expect(request).not.toHaveBeenCalled();
  });
  it("discovers all21 tools their real effects and both engine documentation prompts",async()=>{
-  const{tools}=await client.listTools();const matches=tools.filter(t=>/^horizon_(admin_)?(.*_)?match(?:es)?(_|$)/.test(t.name));
+  const{tools}=await client.listTools();const matches=tools.filter(t=>t.name!=="horizon_match_steam_friends"&&/^horizon_(admin_)?(.*_)?match(?:es)?(_|$)/.test(t.name));
   expect(matches).toHaveLength(21);expect(tools.find(t=>t.name==="horizon_find_open_matches")?.annotations).toMatchObject({readOnlyHint:true});
   expect(tools.find(t=>t.name==="horizon_submit_match_turn")?.annotations).toMatchObject({readOnlyHint:false,destructiveHint:true,idempotentHint:true});
   expect(tools.find(t=>t.name==="horizon_create_match")?.description).toContain("ACCOUNT_MATCH_LIMIT_REACHED");

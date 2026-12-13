@@ -76,6 +76,31 @@ Hosted own-player topic `friends:<userId>` carries invalidation metadata only. R
 HTTP state after reconnect. simpleServer supports the REST contract and explicitly does not support
 realtime or Chat. No polling heartbeat is needed to maintain friendships.
 
+## Steam friend match
+
+`horizon_match_steam_friends({userId, sessionToken, steamIds})` posts to
+`POST /api/v1/app/steam/friends/match` with the player's Bearer session. It matches
+Steam IDs the caller passes (the Steam friends list of a running game, MCP cannot read
+it) against horizOn players of this project. The caller needs a Steam ID, see
+`horizon://docs/auth` for `horizon_signin_steam` and `horizon_link_steam`.
+
+| Rule | |
+|------|--|
+| `steamIds` | 1 to 2000 (`STEAM_FRIENDS_MATCH_MAX_IDS`) 17 digit strings, duplicates ignored |
+| frequency | one call per player per `STEAM_FRIENDS_MATCH_INTERVAL_SECONDS` (default 600) |
+
+Response `{matches:[{steamId,userId,display,state}],autoFriends,friendsRevision}`. `state` is
+`FRIEND`, `REQUEST_SENT`, `INCOMING` (accepted by this call when auto friends is on, then
+shown as `FRIEND`), `LIMIT_REACHED`, `BLOCKED_OR_UNAVAILABLE` or `NONE` (auto friends off).
+Only Steam IDs from the request appear. With auto friends on the call sends silent friend
+requests and accepts incoming ones within the friend limits. Use `friendsRevision` to
+decide when to refresh the snapshot with `horizon_get_friends`.
+
+Errors use the Friends body `{code,message}`: `STEAM_NOT_LINKED` (400, the player has no
+Steam ID), `INVALID_REQUEST` (400, empty list, too many or malformed IDs), `SESSION_REQUIRED`
+(401) and `RATE_LIMITED` (429, body adds `retryAfterSeconds`, header `Retry-After`). Wait the
+named time, never loop. Hosted horizOn only, simpleServer answers `NOT_SUPPORTED`.
+
 ## Account support
 
 `horizon_admin_friends_player_get` and `horizon_admin_friends_limits` require an Account Key with

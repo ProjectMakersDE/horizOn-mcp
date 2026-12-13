@@ -62,4 +62,21 @@ export function registerFriendsTools(server: McpServer): void {
       catch (error) { return errorResponse(error); }
     });
   }
+  server.registerTool("horizon_match_steam_friends", {
+    title: "Match Steam Friends",
+    description: describeTool({ summary: "Matches Steam IDs of the player's Steam friends against horizOn players of this project and, when auto friends is on, befriends them.",
+      use: "testing Steam friend matching with a list of Steam IDs copied from a running game or its friends list.",
+      avoid: "a player without a Steam ID (use horizon_link_steam or horizon_signin_steam first), polling (one call per interval) or using it to look up arbitrary players (use horizon_find_player).",
+      requires: "userId and the player's session from a signin tool, and a Steam ID on the player. MCP cannot read the Steam friends list itself, pass the IDs yourself.",
+      effects: "with auto friends enabled for the API key this sends silent friend requests and accepts incoming ones from matched players, within friend limits. With auto friends off it only reports matches (state NONE). Only IDs from the request are answered. One call per interval, default 600 seconds, per player.",
+      returns: "{matches:[{steamId,userId,display:{name,profile},state}],autoFriends,friendsRevision}. state is FRIEND, REQUEST_SENT, INCOMING, LIMIT_REACHED, BLOCKED_OR_UNAVAILABLE or NONE. Use friendsRevision as the revision hint to refresh the horizon_get_friends snapshot.",
+      errors: "400 STEAM_NOT_LINKED: the player has no Steam ID. 400 INVALID_REQUEST: empty list, more than 2000 IDs or an ID that is not 17 digits. 401 SESSION_REQUIRED: sign in again. 429 RATE_LIMITED with retryAfterSeconds: wait that long, never loop. " + SESSION_ERRORS }),
+    inputSchema: { ...session, steamIds: z.array(z.string().regex(/^[0-9]{17}$/, "17 digit Steam ID")).min(1).max(2000)
+      .describe("1 to 2000 distinct 17 digit SteamID64 strings (for example 76561198000000001), duplicates are ignored. Strings, never numbers") },
+    annotations: IDEMPOTENT_WRITE,
+  }, async ({ userId, sessionToken, steamIds }) => {
+    const client = createApiClientFromEnv(); if (!client) return noApiKeyResponse();
+    try { return jsonResponse(await client.post("/api/v1/app/steam/friends/match", { userId, steamIds }, sessionHeaders(sessionToken))); }
+    catch (error) { return errorResponse(error); }
+  });
 }

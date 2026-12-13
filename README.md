@@ -52,7 +52,7 @@ Documentation resources are served directly from the MCP server. No API key requ
 | `horizon://docs/statistics` | Atomic session counters, safe integer batches, explicit original IDs and cache/UTC recovery. SDK and admin examples |
 | `horizon://docs/player-values` | Atomic balances and offers, stable operation IDs, all three SDKs, safe retries and support corrections |
 | `horizon://overview` | What is horizOn, core concepts (Account vs User), features, tier system, API structure, and SDKs |
-| `horizon://docs/auth` | Guest, email, Google and Apple login, 30-day refresh sessions, and logout |
+| `horizon://docs/auth` | Guest, email, Google, Apple and Steam login, provider linking, 30-day refresh sessions, and logout |
 | `horizon://docs/dashboard` | Dashboard workflows, Project and Account Key permissions, SDK settings and cosmetics |
 | `horizon://docs/limits` | Plan quotas and rate-limit behavior |
 | `horizon://docs/self-hosting` | simpleServer compatibility, setup and project content migration |
@@ -96,9 +96,11 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_signup_email` | Create a new user account with email and password |
 | `horizon_signin_email` | Sign in with email and password |
 | `horizon_signin_anonymous` | Sign in with an anonymous token |
-| `horizon_link_email` | Convert a signed-in guest into an email account, same user ID |
-| `horizon_link_google` | Convert a signed-in guest into a Google account, same user ID |
-| `horizon_link_apple` | Convert a signed-in guest into an Apple account, same user ID |
+| `horizon_signin_steam` | Sign in with a Steam web API ticket copied from a running game, optionally creating the player (`createIfMissing`). MCP cannot create tickets |
+| `horizon_link_email` | Add email to a signed-in player, same user ID. A guest becomes an email account, other players gain email |
+| `horizon_link_google` | Add Google to a signed-in player, same user ID. A guest becomes a Google account, other players gain Google |
+| `horizon_link_apple` | Add Apple to a signed-in player, same user ID. A guest becomes an Apple account, other players gain Apple |
+| `horizon_link_steam` | Add Steam to a signed-in player with a ticket from a running game, same user ID |
 | `horizon_check_auth` | Check whether a user session is still valid |
 | `horizon_list_leaderboards` | List available leaderboard boards for multi-board calls |
 | `horizon_submit_score` | Submit a score to the leaderboard (403 `VALIDATED_SUBMIT_REQUIRED` on validated only boards) |
@@ -135,6 +137,7 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_unlock_achievement` | Unlocks one configured manual achievement once for the authenticated player. |
 | `horizon_deliver_achievement_rewards` | Reads compatibility reward status for up to eight original achievement keys. |
 | `horizon_get_friends` | Reads friends, incoming/outgoing requests, blocks and current limits. |
+| `horizon_match_steam_friends` | Matches Steam IDs against horizOn players and, with auto friends on, befriends them. One call per 600 seconds. MCP cannot read the Steam friends list |
 | `horizon_find_player` | Finds one public player by exact UUID or canonical H- friend code in this project. |
 | `horizon_send_friend_request` | Sends Friend Request using the reviewed player revision. |
 | `horizon_accept_friend_request` | Accepts Friend Request using the reviewed player revision. |
@@ -322,7 +325,7 @@ horizOn is a multi-tenant Backend-as-a-Service platform built for game and app d
 
 Core features:
 
-- Authentication (Anonymous, Email, Google, Apple)
+- Authentication (Anonymous, Email, Google, Apple, Steam)
 - Leaderboards
 - Cloud Save
 - Remote Config
@@ -402,6 +405,7 @@ tool only reads legacy status. Four `horizon_admin_achievements_*` tools manage
 the versioned catalog and inspect owned players with ACHIEVEMENTS scope. Read
 `horizon://docs/achievements` for hidden-definition caching, original-key replay and verified cold
 settlement of legacy originals. New unlocks create no personal Inbox reward/history copy.
+Definitions and newly unlocked entries show `steamApiName` for Steam games, and the admin catalog accepts it.
 Engine prompts accept `feature=achievements`.
 
 ### Friends
@@ -410,6 +414,7 @@ Engine prompts accept `feature=achievements`.
 revisions and pending request IDs. Two read-only `horizon_admin_friends_*` tools inspect owned state
 and current limits. Read `horizon://docs/friends`; both engine prompts accept `feature=friends`.
 After an uncertain response, read and reconcile the snapshot before any new player-confirmed action.
+`horizon_match_steam_friends` matches Steam IDs from a running game against project players (one call per interval, `RATE_LIMITED` names `retryAfterSeconds`).
 
 ### Groups
 

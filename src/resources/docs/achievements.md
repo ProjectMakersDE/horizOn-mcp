@@ -22,6 +22,16 @@ Those format bounds remain separate from current maxDefinitions/maxLifetimeKeys 
 Defaults20/50/75/100/250 active and500 lifetime are not ceilings. The catalog has a technical1 MiB
 frame. Existing progress and reserved identities remain after reductions.
 
+## Steam achievement names
+
+A definition accepts an optional `steamApiName` (1 to 128 letters, digits or underscores,
+unique in the catalog, else 409 `STEAM_API_NAME_DUPLICATE`). Admin definitions get and set,
+`horizon_get_achievements` and the entries of `newlyUnlocked` in unlock and statistics
+results show it as a string or `null`. A Steam game passes the name of each newly unlocked
+entry to `SteamUserStats.SetAchievement`. The catalog replacement is complete, so keep
+`steamApiName` on every definition that stays mapped. See `horizon://docs/auth` for Steam
+sign in.
+
 ## Read and cache
 
 `horizon_get_achievements` calls GET /api/v1/app/achievements with userId and optional definitionVersion.
