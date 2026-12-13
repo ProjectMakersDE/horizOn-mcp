@@ -28,6 +28,7 @@ const sessionTokenSchema = z.string().min(1).max(256).describe("Player accessTok
 const googleCodeSchema = z.string().min(1).max(2000).describe("Fresh single-use Google authorization code obtained by the player's OAuth consent flow (max 2000 characters)");
 const googleRedirectSchema = z.string().max(500).describe("Exact redirect URI used to obtain the Google authorization code; empty string for configured native flows (max 500 characters)");
 const appleTokenSchema = z.string().min(1).max(4096).describe("Apple identity-token JWT obtained after player consent, with audience matching this project's configured Services ID or Bundle ID");
+const steamTicketSchema = z.string().min(1).max(4096).regex(/^[0-9A-Fa-f]+$/, "Hex characters only").describe("Hex Steam web API auth ticket (1 to 4096 characters, 0-9 and A-F) from GetAuthTicketForWebApi with identity \"horizon\", copied from a running game. MCP cannot create tickets");
 const preferredLanguageSchema = z.string().min(2).max(10).optional().describe("Optional language code for the account, such as en or de (max 10 characters)");
 const emailTokenSchema = z.string().min(1).max(256).describe("Single-use token from the player's verification or password-reset email (max 256 characters)");
 
@@ -294,6 +295,38 @@ export function registerAuthTools(server: McpServer): void {
     } catch (error) { return authErrorResponse(error, appleIdentityToken); }
   });
 
+  server.registerTool("horizon_signin_steam", {
+    title: "Sign In with Steam",
+    description: describeTool({
+      summary: "Signs a player in with a Steam web API ticket, and creates the Steam player when createIfMissing is true.",
+      use: "testing Steam Link against a ticket the developer copied from a running game.",
+      avoid: "producing tickets (MCP cannot create them, only the Steam client of a running game can), linking Steam to an existing player (use horizon_link_steam) or any other provider login.",
+      requires: "Steam enabled for this project API key in the dashboard (App ID and publisher key), and a fresh ticket from a running game, requested with the identity \"horizon\".",
+      effects: "validates the ticket at Valve and starts a player session. With createIfMissing=true an unknown Steam ID becomes a new player (displayName is used as its name only then). Omitted createIfMissing means false on the wire, so an unknown Steam ID answers USER_NOT_FOUND and nothing is created. Valve outages create nothing.",
+      returns: "the usual sign in response (userId, username, authStatus, accessToken, refreshToken only when opted in) plus created (true when this call created the player) and steamId. Pass accessToken as sessionToken.",
+      errors: "401 INVALID_STEAM_TICKET: copy a fresh ticket. 400 STEAM_NOT_CONFIGURED: configure Steam in the dashboard. 403 STEAM_NOT_OWNED: the account does not own the game and ownership is required. 503 STEAM_UNAVAILABLE: Valve failed, retry later. 404 USER_NOT_FOUND: no player for this Steam ID and createIfMissing was not true.",
+    }),
+    inputSchema: {
+      steamTicket: steamTicketSchema,
+      displayName: z.string().min(1).max(50).refine(value => value.trim().length > 0, "Name must not be blank").optional().describe("Optional name for a newly created player, 1 to 50 characters; ignored for an existing player"),
+      createIfMissing: z.boolean().optional().describe("true creates the player when this Steam ID is unknown. Omitted or false means signin only (USER_NOT_FOUND when unknown). The engine SDKs send true"),
+      preferredLanguage: preferredLanguageSchema,
+      includeRefreshToken: includeRefreshTokenSchema,
+    },
+    annotations: ADDITIVE_WRITE,
+  }, async ({ steamTicket, displayName, createIfMissing, preferredLanguage, includeRefreshToken }) => {
+    const client = createApiClientFromEnv();
+    if (!client) return noApiKeyResponse();
+    try {
+      return jsonResponse(await client.post("/api/v1/app/user-management/signin", {
+        type: "STEAM", steamTicket,
+        ...(createIfMissing === undefined ? {} : { createIfMissing }),
+        ...(displayName === undefined ? {} : { displayName }),
+        ...(includeRefreshToken === undefined ? {} : { includeRefreshToken }),
+      }, preferredLanguage === undefined ? undefined : { "Accept-Language": preferredLanguage }));
+    } catch (error) { return authErrorResponse(error, steamTicket); }
+  });
+
   server.registerTool("horizon_refresh_session", {
     title: "Rotate Player Session",
     description: describeTool({
@@ -362,15 +395,15 @@ export function registerAuthTools(server: McpServer): void {
   });
 
   server.registerTool("horizon_link_email", {
-    title: "Link Guest Account to Email",
+    title: "Link Email to Player",
     description: describeTool({
-      summary: "Converts a signed-in guest player into an email account while keeping the same user ID.",
-      use: "a guest player explicitly chooses to secure the account with an email and password.",
-      avoid: "new players (use horizon_signup_email), existing email accounts (use horizon_signin_email) and accounts that are not guests.",
-      requires: "a signed-in guest player: the userId and current accessToken from horizon_signup_anonymous or horizon_signin_anonymous.",
-      effects: "turns the guest into an EMAIL account with the same userId and sends the verification email. The current session keeps working and the guest anonymous token is deleted on the server, so horizon_signin_anonymous no longer works for this player.",
+      summary: "Adds an email login to a signed-in player while keeping the same user ID: a guest becomes an email account, any other player gains email.",
+      use: "a signed-in player (guest or not) explicitly chooses to add an email and password login.",
+      avoid: "new players (use horizon_signup_email), existing email accounts (use horizon_signin_email) and a provider the player already has.",
+      requires: "a signed-in player: the userId and current accessToken from a signup or signin tool.",
+      effects: "sends the verification email and sets the email login with the same userId. A guest turns into an EMAIL account, the guest anonymous token is deleted on the server and horizon_signin_anonymous no longer works for this player. Any other player keeps its existing provider and only gains email. The current session keeps working. No unlink and no merge.",
       returns: "200 with userId, email, isAnonymous: false, isVerified: false and authStatus: USER_NOT_VERIFIED. Use horizon_verify_email, then horizon_signin_email.",
-      errors: "409 when the email already belongs to another account or the account is not a guest: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
+      errors: "409 PROVIDER_ALREADY_SET when the player already has an email login. 409 PROVIDER_ALREADY_LINKED when a non guest player links an email that already belongs to another account, a guest gets the legacy 409 {\"error\":\"...\"} for a taken email: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
     }),
     inputSchema: {
       userId: userIdSchema,
@@ -392,15 +425,15 @@ export function registerAuthTools(server: McpServer): void {
   });
 
   server.registerTool("horizon_link_google", {
-    title: "Link Guest Account to Google",
+    title: "Link Google to Player",
     description: describeTool({
-      summary: "Converts a signed-in guest player into a Google account while keeping the same user ID.",
-      use: "a guest player completes Google OAuth and explicitly chooses to link the account.",
-      avoid: "new players (use horizon_signup_google), existing google accounts (use horizon_signin_google) and accounts that are not guests.",
-      requires: "a signed-in guest player: the userId and current accessToken from horizon_signup_anonymous or horizon_signin_anonymous.",
-      effects: "exchanges the single-use Google code once and turns the guest into a GOOGLE account with the same userId. The current session keeps working and the guest anonymous token is deleted on the server.",
+      summary: "Adds a Google login to a signed-in player while keeping the same user ID: a guest becomes a Google account, any other player gains Google.",
+      use: "a signed-in player (guest or not) completes Google OAuth and explicitly chooses to link the account.",
+      avoid: "new players (use horizon_signup_google), existing google accounts (use horizon_signin_google) and a provider the player already has.",
+      requires: "a signed-in player: the userId and current accessToken from a signup or signin tool.",
+      effects: "exchanges the single-use Google code once and sets the Google login with the same userId. A guest turns into a GOOGLE account and its anonymous token is deleted on the server. Any other player keeps its existing provider and only gains Google. The current session keeps working. No unlink and no merge.",
       returns: "200 with userId, email, googleId, isAnonymous: false, isVerified and authStatus: AUTHENTICATED. Use horizon_signin_google on other devices.",
-      errors: "409 when the Google account already belongs to another account or the account is not a guest: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
+      errors: "409 PROVIDER_ALREADY_SET when the player already has a Google login. 409 PROVIDER_ALREADY_LINKED when a non guest player links a Google account that already belongs to another account, a guest gets the legacy 409 {\"error\":\"...\"} for a taken Google account: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
     }),
     inputSchema: {
       userId: userIdSchema,
@@ -422,15 +455,15 @@ export function registerAuthTools(server: McpServer): void {
   });
 
   server.registerTool("horizon_link_apple", {
-    title: "Link Guest Account to Apple",
+    title: "Link Apple to Player",
     description: describeTool({
-      summary: "Converts a signed-in guest player into an Apple account while keeping the same user ID.",
-      use: "a guest player completes Apple Sign-In and explicitly chooses to link the account.",
-      avoid: "new players (use horizon_signup_apple), existing apple accounts (use horizon_signin_apple) and accounts that are not guests.",
-      requires: "a signed-in guest player: the userId and current accessToken from horizon_signup_anonymous or horizon_signin_anonymous.",
-      effects: "verifies the identity token and turns the guest into an APPLE account with the same userId. The current session keeps working and the guest anonymous token is deleted on the server.",
+      summary: "Adds an Apple login to a signed-in player while keeping the same user ID: a guest becomes an Apple account, any other player gains Apple.",
+      use: "a signed-in player (guest or not) completes Apple Sign-In and explicitly chooses to link the account.",
+      avoid: "new players (use horizon_signup_apple), existing apple accounts (use horizon_signin_apple) and a provider the player already has.",
+      requires: "a signed-in player: the userId and current accessToken from a signup or signin tool.",
+      effects: "verifies the identity token and sets the Apple login with the same userId. A guest turns into an APPLE account and its anonymous token is deleted on the server. Any other player keeps its existing provider and only gains Apple. The current session keeps working. No unlink and no merge.",
       returns: "200 with userId, appleUserId, isPrivateRelayEmail, isAnonymous: false, isVerified and authStatus: AUTHENTICATED. Use horizon_signin_apple on other devices.",
-      errors: "409 when the Apple account already belongs to another account or the account is not a guest: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
+      errors: "409 PROVIDER_ALREADY_SET when the player already has an Apple login. 409 PROVIDER_ALREADY_LINKED when a non guest player links an Apple account that already belongs to another account, a guest gets the legacy 409 {\"error\":\"...\"} for a taken Apple account: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
     }),
     inputSchema: {
       userId: userIdSchema,
@@ -448,6 +481,35 @@ export function registerAuthTools(server: McpServer): void {
         ...(preferredLanguage === undefined ? {} : { preferredLanguage }),
       }));
     } catch (error) { return authErrorResponse(error, sessionToken, appleIdentityToken); }
+  });
+
+  server.registerTool("horizon_link_steam", {
+    title: "Link Steam to Player",
+    description: describeTool({
+      summary: "Links a Steam account to the signed-in player with a Steam web API ticket while keeping the same user ID.",
+      use: "testing Steam Link: a guest becomes a Steam player, or a player of another provider adds Steam, using a ticket copied from a running game.",
+      avoid: "new players (use horizon_signin_steam with createIfMissing), producing tickets (MCP cannot create them) or players that already have a Steam ID.",
+      requires: "a signed-in player: the userId and current accessToken from a signin tool, Steam enabled for this project API key, and a fresh ticket from a running game.",
+      effects: "validates the ticket at Valve and sets the Steam ID on the player. A guest turns into a Steam account and its anonymous token is deleted. Any other player keeps its provider and only gains Steam. There is no unlink and no merge in v1.",
+      returns: "200 with userId, steamId, isAnonymous: false and authStatus: AUTHENTICATED. Use horizon_signin_steam on other devices.",
+      errors: "409 PROVIDER_ALREADY_SET: the player already has a Steam ID. 409 PROVIDER_ALREADY_LINKED: this Steam account belongs to another player of this project, do not retry, ask the player. 401 INVALID_STEAM_TICKET or an invalid session. 400 STEAM_NOT_CONFIGURED. 403 STEAM_NOT_OWNED. 503 STEAM_UNAVAILABLE: retry later.",
+    }),
+    inputSchema: {
+      userId: userIdSchema,
+      sessionToken: sessionTokenSchema,
+      steamTicket: steamTicketSchema,
+      preferredLanguage: preferredLanguageSchema,
+    },
+    annotations: DESTRUCTIVE_NON_IDEMPOTENT,
+  }, async ({ userId, sessionToken, steamTicket, preferredLanguage }) => {
+    const client = createApiClientFromEnv();
+    if (!client) return noApiKeyResponse();
+    try {
+      return jsonResponse(await client.post("/api/v1/app/user-management/link", {
+        userId, sessionToken, type: "STEAM", steamTicket,
+        ...(preferredLanguage === undefined ? {} : { preferredLanguage }),
+      }));
+    } catch (error) { return authErrorResponse(error, sessionToken, steamTicket); }
   });
 
   server.registerTool("horizon_verify_email", {

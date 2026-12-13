@@ -14,6 +14,7 @@ const common = {
     try { const url = new URL(value); return /^https?:/.test(value) && !!url.hostname && !url.username && !url.password; }
     catch { return false; }
   }, "Image URL must be HTTP(S) without credentials").nullable().optional(),
+  steamApiName: z.string().regex(/^[A-Za-z0-9_]{1,128}$/, "1 to 128 letters, digits or underscores").nullable().optional(),
   hidden: z.boolean().default(false), active: z.boolean().default(true),
   rewards: z.object({ values: z.array(z.object({ key: achievementKey, amount: safeInteger.min(1) }).strict()).max(8)
     .refine(values => new Set(values.map(value => value.key)).size === values.length, "Duplicate reward value") }).strict().default({ values: [] }),
@@ -25,11 +26,11 @@ const definition = z.discriminatedUnion("mode", [
 const project = { projectApiKeyId: z.string().uuid().describe("Owned project API key UUID, sent as apiKeyId") };
 const path = "/api/v1/admin/achievements";
 const requires = "Account Key with ACHIEVEMENTS and matching project scope, or full-account access. Hosted admin API only; simpleServer operators use its local CLI.";
-const errors = "403 ACHIEVEMENT_LIMIT_REACHED: reduce active definitions to the tier limit. 409 REVISION_CONFLICT: reread and reconcile; never overwrite another edit blindly. ACHIEVEMENT_LIFETIME_LIMIT_REACHED: restore reserved keys instead of creating new identities. 422 UNKNOWN_STATISTIC/UNKNOWN_VALUE: configure the referenced statistic/value and its maximum first. 404 rejects foreign or missing project/player identities.";
+const errors = "409 STEAM_API_NAME_DUPLICATE: a steamApiName must be unique in the catalog. 403 ACHIEVEMENT_LIMIT_REACHED: reduce active definitions to the tier limit. 409 REVISION_CONFLICT: reread and reconcile; never overwrite another edit blindly. ACHIEVEMENT_LIFETIME_LIMIT_REACHED: restore reserved keys instead of creating new identities. 422 UNKNOWN_STATISTIC/UNKNOWN_VALUE: configure the referenced statistic/value and its maximum first. 404 rejects foreign or missing project/player identities.";
 
 export function registerAdminAchievementsTools(server: McpServer): void {
   for (const [name, title, suffix, returns] of [
-    ["horizon_admin_achievements_definitions_get", "Get Achievement Catalog", "/definitions", "{apiKeyId,revision,definitions,archivedKeys,limits,serverTime}, including hidden definitions."],
+    ["horizon_admin_achievements_definitions_get", "Get Achievement Catalog", "/definitions", "{apiKeyId,revision,definitions,archivedKeys,limits,serverTime}, including hidden definitions. Each definition shows steamApiName (string or null)."],
     ["horizon_admin_achievements_limits", "Get Achievement Limits", "/limits", "{maxDefinitions,maxLifetimeKeys}: current System Config policies, which may exceed tier/lifetime defaults. Existing progress remains readable after reductions."],
   ] as const) {
     server.registerTool(name, {
@@ -46,7 +47,7 @@ export function registerAdminAchievementsTools(server: McpServer): void {
     description: describeTool({ summary: "Replaces the owned project's achievement definitions using the reviewed revision.",
       use: "after reading horizon_admin_achievements_definitions_get and preserving every definition that should remain.", avoid: "resetting player unlocks or changing already accepted rewards.", requires,
       effects: "Omitted keys are archived and remain permanently reserved. Restoring the same key preserves unlock bits. New unlock rewards are immediate and atomic; legacy pending originals require verified cold settlement. No player fanout or automatic retries.",
-      returns: "The updated catalog, archived keys, incremented revision, limits and serverTime.", errors }, ADMIN_AUTH),
+      returns: "The updated catalog, archived keys, incremented revision, limits and serverTime. A definition accepts an optional steamApiName (1 to 128 letters, digits or underscores, unique in the catalog); keep it on every definition that should stay mapped.", errors }, ADMIN_AUTH),
     inputSchema: { ...project, expectedRevision: safeInteger.describe("Revision from the reviewed catalog, sent unchanged as If-Match"),
       definitions: z.array(definition).max(INT32_MAX).refine(rows => new Set(rows.map(row => row.key)).size === rows.length, "Duplicate achievement key")
         .describe("Complete replacement catalog, including inactive definitions to retain; current System Config active/lifetime policies and1 MiB catalog frame apply") }, annotations: DESTRUCTIVE_WRITE,
