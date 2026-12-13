@@ -102,7 +102,12 @@ Enable Apple Sign-In for this project's API key in the dashboard, with the
 matching Apple Team ID, Services ID for browser flows and/or Bundle ID for native
 flows. The JWT audience must match a configured Services ID or Bundle ID. The
 app obtains the identity token through Apple's native consent UI or an implemented
-browser callback. MCP does not configure Apple, open its UI or harvest redirects.
+browser callback. MCP does not open Apple's UI or harvest redirects.
+
+With an Account Key (full access, `PROJECTS`, or scoped to this project) the admin
+tools `horizon_admin_apple_config_get`, `_set`, `_test` and `_delete` read, replace,
+check and clear the same configuration. `_set` replaces all three ids: pass every id
+to keep. `_test` checks formats and, with `sampleIdentityToken`, the token's audience.
 
 Call `horizon_signin_apple({appleIdentityToken, includeRefreshToken?})`. Only a
 404 with `authStatus: "USER_NOT_FOUND"` permits the player-approved signup
@@ -122,7 +127,12 @@ ordinary email for account matching.
 ### Steam: tickets, test use and statuses
 
 Enable Steam for this project's API key in the dashboard (App ID and the studio's
-publisher Web API key). The game requests a ticket with `GetAuthTicketForWebApi`
+publisher Web API key), or with an Account Key (full access, `PROJECTS`, or scoped to
+this project) through `horizon_admin_steam_config_set`. `horizon_admin_steam_config_get`
+reads the config, `horizon_admin_steam_config_test` asks Valve whether the stored key
+and App ID match, `horizon_admin_steam_config_delete` disables Steam and removes the
+key. The publisher key is write only: no tool returns it, only `publisherKeySet` and
+the last four characters in `publisherKeyHint`. The game requests a ticket with `GetAuthTicketForWebApi`
 and the identity `horizon`. **MCP cannot create a ticket.** `horizon_signin_steam`,
 `horizon_link_steam` and `horizon_match_steam_friends` are meant for tests with a
 ticket (or Steam IDs) the developer copies from a running game. A ticket is
@@ -138,7 +148,7 @@ is created. Steam signup through `/signup` is not an MCP tool, use
 | `authStatus` | HTTP | Meaning and next step |
 |--------------|------|-----------------------|
 | `INVALID_STEAM_TICKET` | 401 | Valve rejected the ticket, or identity or App ID do not match. Copy a fresh ticket |
-| `STEAM_NOT_CONFIGURED` | 400 | Steam is disabled for the key or App ID or publisher key is missing. Configure it in the dashboard |
+| `STEAM_NOT_CONFIGURED` | 400 | Steam is disabled for the key or App ID or publisher key is missing. Configure it in the dashboard or with `horizon_admin_steam_config_set` |
 | `STEAM_NOT_OWNED` | 403 | The account does not own the game and the project requires ownership |
 | `STEAM_UNAVAILABLE` | 503 | Valve timeout, 5xx or network error. Nothing was created. Retry later |
 | `USER_NOT_FOUND` | 404 | Signin with `createIfMissing` not true and no player for this Steam ID |

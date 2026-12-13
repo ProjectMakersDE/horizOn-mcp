@@ -156,7 +156,7 @@ export function errorCode(body: string): string | null {
  */
 const STEAM_STATUS_HINTS: Record<string, string> = {
   INVALID_STEAM_TICKET: "Valve rejected the Steam ticket, or its identity or App ID do not match this project. Copy a fresh ticket from the running game (identity \"horizon\") and retry once.",
-  STEAM_NOT_CONFIGURED: "Steam is not enabled for this API key, or its App ID or publisher key is missing. Configure it in the dashboard under API Keys, Steam.",
+  STEAM_NOT_CONFIGURED: "Steam is not enabled for this API key, or its App ID or publisher key is missing. Configure it in the dashboard under API Keys, Steam, or with horizon_admin_steam_config_set (Account Key).",
   STEAM_NOT_OWNED: "The Steam account does not own the game and this project requires ownership.",
   STEAM_UNAVAILABLE: "Valve did not answer (timeout, 5xx or network error). Nothing was created or changed. Retry later.",
   PROVIDER_ALREADY_SET: "The player already has this provider set. A link never replaces it (no unlink in v1).",

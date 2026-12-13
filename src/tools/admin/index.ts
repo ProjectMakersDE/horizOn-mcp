@@ -12,6 +12,8 @@ import { registerAdminMatchesTools } from "./matches.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createAdminApiClientFromEnv } from "../admin-api-client.js";
 import { registerAdminProjectsTools } from "./projects.js";
+import { registerAdminSteamConfigTools } from "./steam-config.js";
+import { registerAdminAppleConfigTools } from "./apple-config.js";
 import { registerAdminRemoteConfigTools } from "./remote-config.js";
 import { registerAdminLocalizationTools } from "./localization.js";
 import { registerAdminNewsTools } from "./news.js";
@@ -43,6 +45,8 @@ export function registerAllAdminTools(server: McpServer): boolean {
   }
 
   registerAdminProjectsTools(server);
+  registerAdminSteamConfigTools(server);
+  registerAdminAppleConfigTools(server);
   registerAdminRemoteConfigTools(server);
   registerAdminLocalizationTools(server);
   registerAdminNewsTools(server);
