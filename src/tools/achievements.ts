@@ -36,7 +36,7 @@ export function registerAchievementsTools(server: McpServer): void {
       use: "an explicit game event meets this manual achievement's rule.",
       avoid: "statistic achievements or client-chosen reward amounts.", requires: SESSION_REQUIRED,
       effects: "Commits the permanent completion bit and configured Player Values rewards in one transaction, immediately. No new Inbox or reward-history copy. Repeating the same key never grants twice, including after archival. This tool does not retry automatically.",
-      returns: "{achievements,newlyUnlocked,replayed,deliveryResults:[]}. Newly unlocked entries show steamApiName (string or null), which a Steam game passes to SteamUserStats.SetAchievement. On success explicitly refresh Player Values to replace the balance cache; do not claim or add a reward locally.", errors,
+      returns: "{achievements,newlyUnlocked,newlyUnlockedSteamApiNames,replayed,deliveryResults:[]}. newlyUnlocked stays a list of keys. newlyUnlockedSteamApiNames lists the Steam API names of the newly unlocked achievements that have one, in the same order (empty when none), which a Steam game passes to SteamUserStats.SetAchievement. On success explicitly refresh Player Values to replace the balance cache; do not claim or add a reward locally.", errors,
     }), inputSchema: { ...session, key: achievementKey }, annotations: IDEMPOTENT_WRITE,
   }, async ({ userId, sessionToken, key }) => {
     const client = createApiClientFromEnv(); if (!client) return noApiKeyResponse();

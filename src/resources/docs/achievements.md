@@ -26,9 +26,10 @@ frame. Existing progress and reserved identities remain after reductions.
 
 A definition accepts an optional `steamApiName` (1 to 128 letters, digits or underscores,
 unique in the catalog, else 409 `STEAM_API_NAME_DUPLICATE`). Admin definitions get and set,
-`horizon_get_achievements` and the entries of `newlyUnlocked` in unlock and statistics
-results show it as a string or `null`. A Steam game passes the name of each newly unlocked
-entry to `SteamUserStats.SetAchievement`. The catalog replacement is complete, so keep
+`horizon_get_achievements` show it as a string or `null`. `newlyUnlocked` stays a list of keys.
+Unlock and statistics results add `newlyUnlockedSteamApiNames`, the Steam API names of the newly
+unlocked achievements that have one, in the order of `newlyUnlocked` (empty when none). A Steam
+game passes each name to `SteamUserStats.SetAchievement`. The catalog replacement is complete, so keep
 `steamApiName` on every definition that stays mapped. See `horizon://docs/auth` for Steam
 sign in.
 

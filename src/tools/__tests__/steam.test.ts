@@ -155,16 +155,18 @@ describe("Steam descriptions and achievements", () => {
     expect(request).toHaveBeenCalledOnce();
   });
 
-  it("passes steamApiName on definitions and unlock entries through and validates it in statistics output", async () => {
-    const unlocked = { achievements: { definitions: [{ key: "first-win", steamApiName: "ACH_FIRST_WIN" }] }, newlyUnlocked: [{ key: "first-win", steamApiName: "ACH_FIRST_WIN" }], replayed: false, deliveryResults: [] };
+  it("passes steamApiName on definitions and newlyUnlockedSteamApiNames through and validates both in statistics output", async () => {
+    const unlocked = { achievements: { definitions: [{ key: "first-win", steamApiName: "ACH_FIRST_WIN" }] }, newlyUnlocked: ["first-win"], newlyUnlockedSteamApiNames: ["ACH_FIRST_WIN"], replayed: false, deliveryResults: [] };
     reply(200, unlocked);
     expect(JSON.parse(text(await call("horizon_unlock_achievement", { ...session, key: "first-win" })))).toEqual(unlocked);
     const stats = { userId, definitionVersion: 1, definitions: null, revision: 2, values: [], operationWindow: { serverTimeUnixMillis: 1, maxAgeSeconds: 1, maxFutureSkewSeconds: 1 }, operationId: null, replayed: false };
-    for (const newlyUnlocked of [[{ key: "first-win", steamApiName: "ACH_FIRST_WIN" }], [{ key: "other", steamApiName: null }], ["legacy-key"]]) {
-      reply(200, { ...stats, newlyUnlocked });
+    for (const extra of [{ newlyUnlocked: ["first-win", "other"], newlyUnlockedSteamApiNames: ["ACH_FIRST_WIN"] }, { newlyUnlocked: [], newlyUnlockedSteamApiNames: [] }, { newlyUnlocked: ["legacy-key"] }]) {
+      reply(200, { ...stats, ...extra });
       const result = await call("horizon_get_statistics", session);
       expect(result.isError, JSON.stringify(result)).toBeFalsy();
-      expect(result.structuredContent).toMatchObject({ newlyUnlocked });
+      expect(result.structuredContent).toMatchObject(extra);
     }
+    reply(200, { ...stats, newlyUnlocked: [{ key: "first-win", steamApiName: "ACH_FIRST_WIN" }] });
+    expect((await call("horizon_get_statistics", session)).isError).toBe(true);
   });
 });

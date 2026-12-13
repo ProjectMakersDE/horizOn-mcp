@@ -405,7 +405,7 @@ tool only reads legacy status. Four `horizon_admin_achievements_*` tools manage
 the versioned catalog and inspect owned players with ACHIEVEMENTS scope. Read
 `horizon://docs/achievements` for hidden-definition caching, original-key replay and verified cold
 settlement of legacy originals. New unlocks create no personal Inbox reward/history copy.
-Definitions and newly unlocked entries show `steamApiName` for Steam games, and the admin catalog accepts it.
+Definitions show `steamApiName` for Steam games and the admin catalog accepts it. Unlock and statistics results add `newlyUnlockedSteamApiNames` next to the plain `newlyUnlocked` key list.
 Engine prompts accept `feature=achievements`.
 
 ### Friends
