@@ -299,7 +299,7 @@ export function registerAuthTools(server: McpServer): void {
     title: "Sign In with Steam",
     description: describeTool({
       summary: "Signs a player in with a Steam web API ticket, and creates the Steam player when createIfMissing is true.",
-      use: "testing Steam Link against a ticket the developer copied from a running game.",
+      use: "testing Steam Integration against a ticket the developer copied from a running game.",
       avoid: "producing tickets (MCP cannot create them, only the Steam client of a running game can), linking Steam to an existing player (use horizon_link_steam) or any other provider login.",
       requires: "Steam enabled for this project API key in the dashboard (App ID and publisher key), and a fresh ticket from a running game, requested with the identity \"horizon\".",
       effects: "validates the ticket at Valve and starts a player session. With createIfMissing=true an unknown Steam ID becomes a new player (displayName is used as its name only then). Omitted createIfMissing means false on the wire, so an unknown Steam ID answers USER_NOT_FOUND and nothing is created. Valve outages create nothing.",
@@ -487,7 +487,7 @@ export function registerAuthTools(server: McpServer): void {
     title: "Link Steam to Player",
     description: describeTool({
       summary: "Links a Steam account to the signed-in player with a Steam web API ticket while keeping the same user ID.",
-      use: "testing Steam Link: a guest becomes a Steam player, or a player of another provider adds Steam, using a ticket copied from a running game.",
+      use: "testing Steam Integration: a guest becomes a Steam player, or a player of another provider adds Steam, using a ticket copied from a running game.",
       avoid: "new players (use horizon_signin_steam with createIfMissing), producing tickets (MCP cannot create them) or players that already have a Steam ID.",
       requires: "a signed-in player: the userId and current accessToken from a signin tool, Steam enabled for this project API key, and a fresh ticket from a running game.",
       effects: "validates the ticket at Valve and sets the Steam ID on the player. A guest turns into a Steam account and its anonymous token is deleted. Any other player keeps its provider and only gains Steam. There is no unlink and no merge in v1.",

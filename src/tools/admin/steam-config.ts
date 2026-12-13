@@ -1,5 +1,5 @@
 /**
- * Admin tools for the Steam Link configuration of a Project API key.
+ * Admin tools for the Steam Integration configuration of a Project API key.
  *
  * Wraps /api/v1/admin/api-keys/{apiKeyId}/steam-config (GET, PUT) and
  * .../steam-config/test (POST) of horizOn-Server (TASK-1191). The server
@@ -70,7 +70,7 @@ export function registerAdminSteamConfigTools(server: McpServer): void {
       description: describeTool(
         {
           summary:
-            "Returns the Steam Link configuration of a Project API key: whether Steam sign in is enabled, the Steam App ID, whether a publisher Web API key is stored, and the two switches.",
+            "Returns the Steam Integration configuration of a Project API key: whether Steam sign in is enabled, the Steam App ID, whether a publisher Web API key is stored, and the two switches.",
           use: "checking why Steam sign in answers STEAM_NOT_CONFIGURED, or reading the current values before horizon_admin_steam_config_set.",
           avoid: "checking the stored key against Valve (use horizon_admin_steam_config_test).",
           requires: SCOPE,
@@ -103,7 +103,7 @@ export function registerAdminSteamConfigTools(server: McpServer): void {
       description: describeTool(
         {
           summary:
-            "Changes the Steam Link configuration of a Project API key. Only the fields passed change; every omitted field keeps its stored value.",
+            "Changes the Steam Integration configuration of a Project API key. Only the fields passed change; every omitted field keeps its stored value.",
           use: "turning Steam sign in on or off, setting the Steam App ID, storing or replacing the studio's publisher Web API key, or changing requireOwnership and autoFriends.",
           avoid: "disabling Steam and removing the stored key in one step (use horizon_admin_steam_config_delete).",
           requires:
@@ -204,7 +204,7 @@ export function registerAdminSteamConfigTools(server: McpServer): void {
       description: describeTool(
         {
           summary:
-            "Disables Steam Link for a Project API key and removes its stored publisher Web API key.",
+            "Disables Steam Integration for a Project API key and removes its stored publisher Web API key.",
           use: "turning Steam off for a project for good, or wiping a leaked publisher key from horizOn.",
           avoid: "only pausing Steam while keeping the key (use horizon_admin_steam_config_set with enabled false).",
           requires: SCOPE,
