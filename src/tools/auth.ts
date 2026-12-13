@@ -322,9 +322,8 @@ export function registerAuthTools(server: McpServer): void {
         type: "STEAM", steamTicket,
         ...(createIfMissing === undefined ? {} : { createIfMissing }),
         ...(displayName === undefined ? {} : { displayName }),
-        ...(preferredLanguage === undefined ? {} : { preferredLanguage }),
         ...(includeRefreshToken === undefined ? {} : { includeRefreshToken }),
-      }));
+      }, preferredLanguage === undefined ? undefined : { "Accept-Language": preferredLanguage }));
     } catch (error) { return authErrorResponse(error, steamTicket); }
   });
 
@@ -404,7 +403,7 @@ export function registerAuthTools(server: McpServer): void {
       requires: "a signed-in player: the userId and current accessToken from a signup or signin tool.",
       effects: "sends the verification email and sets the email login with the same userId. A guest turns into an EMAIL account, the guest anonymous token is deleted on the server and horizon_signin_anonymous no longer works for this player. Any other player keeps its existing provider and only gains email. The current session keeps working. No unlink and no merge.",
       returns: "200 with userId, email, isAnonymous: false, isVerified: false and authStatus: USER_NOT_VERIFIED. Use horizon_verify_email, then horizon_signin_email.",
-      errors: "409 PROVIDER_ALREADY_SET when the player already has an email login. 409 PROVIDER_ALREADY_LINKED when the email already belongs to another account: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
+      errors: "409 PROVIDER_ALREADY_SET when the player already has an email login. 409 PROVIDER_ALREADY_LINKED when a non guest player links an email that already belongs to another account, a guest gets the legacy 409 {\"error\":\"...\"} for a taken email: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
     }),
     inputSchema: {
       userId: userIdSchema,
@@ -434,7 +433,7 @@ export function registerAuthTools(server: McpServer): void {
       requires: "a signed-in player: the userId and current accessToken from a signup or signin tool.",
       effects: "exchanges the single-use Google code once and sets the Google login with the same userId. A guest turns into a GOOGLE account and its anonymous token is deleted on the server. Any other player keeps its existing provider and only gains Google. The current session keeps working. No unlink and no merge.",
       returns: "200 with userId, email, googleId, isAnonymous: false, isVerified and authStatus: AUTHENTICATED. Use horizon_signin_google on other devices.",
-      errors: "409 PROVIDER_ALREADY_SET when the player already has a Google login. 409 PROVIDER_ALREADY_LINKED when the Google account already belongs to another account: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
+      errors: "409 PROVIDER_ALREADY_SET when the player already has a Google login. 409 PROVIDER_ALREADY_LINKED when a non guest player links a Google account that already belongs to another account, a guest gets the legacy 409 {\"error\":\"...\"} for a taken Google account: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
     }),
     inputSchema: {
       userId: userIdSchema,
@@ -464,7 +463,7 @@ export function registerAuthTools(server: McpServer): void {
       requires: "a signed-in player: the userId and current accessToken from a signup or signin tool.",
       effects: "verifies the identity token and sets the Apple login with the same userId. A guest turns into an APPLE account and its anonymous token is deleted on the server. Any other player keeps its existing provider and only gains Apple. The current session keeps working. No unlink and no merge.",
       returns: "200 with userId, appleUserId, isPrivateRelayEmail, isAnonymous: false, isVerified and authStatus: AUTHENTICATED. Use horizon_signin_apple on other devices.",
-      errors: "409 PROVIDER_ALREADY_SET when the player already has an Apple login. 409 PROVIDER_ALREADY_LINKED when the Apple account already belongs to another account: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
+      errors: "409 PROVIDER_ALREADY_SET when the player already has an Apple login. 409 PROVIDER_ALREADY_LINKED when a non guest player links an Apple account that already belongs to another account, a guest gets the legacy 409 {\"error\":\"...\"} for a taken Apple account: do not retry, ask the player. 401 for an invalid session: sign in again. 400 for invalid input. 404 or 403 for other failures.",
     }),
     inputSchema: {
       userId: userIdSchema,

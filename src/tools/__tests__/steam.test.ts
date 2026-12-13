@@ -43,6 +43,13 @@ describe("Steam sign in over actual MCP transport", () => {
     expect(JSON.parse(calls()[1][1].body as string)).toEqual({ type: "STEAM", steamTicket: ticket });
   });
 
+  it("sends preferredLanguage as Accept-Language header, not in the signin body", async () => {
+    reply(200, { userId, authStatus: "AUTHENTICATED", accessToken: "fixture-access" });
+    await call("horizon_signin_steam", { steamTicket: ticket, preferredLanguage: "de" });
+    expect(JSON.parse(calls()[0][1].body as string)).toEqual({ type: "STEAM", steamTicket: ticket });
+    expect(calls()[0][1].headers).toMatchObject({ "Accept-Language": "de" });
+  });
+
   it("validates the ticket before HTTP", async () => {
     for (const steamTicket of ["", "not-hex!", "A".repeat(4097)]) {
       expect((await call("horizon_signin_steam", { steamTicket })).isError).toBe(true);

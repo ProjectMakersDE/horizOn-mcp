@@ -7,6 +7,7 @@ const methods = ["get", "post", "put", "patch", "delete", "head", "options", "tr
 const guideNames = {
   "crash-reports": "crash-reporting",
   leaderboards: "leaderboard",
+  steam: "friends",
   "user-feedback": "feedback",
   "user-management": "auth",
 };
