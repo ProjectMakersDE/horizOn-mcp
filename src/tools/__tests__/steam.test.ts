@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../../server.js";
 
-// Contract: docs/features/steam-link/API-ENDPOINTS.md (workspace). The server side
+// Contract: docs/features/steam-integration/API-ENDPOINTS.md (workspace). The server side
 // is built in parallel, so these tests use a fetch fixture and check the wire shape only.
 const userId = "550e8400-e29b-41d4-a716-446655440000";
 const session = { userId, sessionToken: "fixture-player-session" };

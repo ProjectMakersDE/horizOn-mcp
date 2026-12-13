@@ -7931,7 +7931,7 @@
         },
         "summary": "Match Steam friends",
         "tags": [
-          "Steam Link"
+          "Steam Integration"
         ]
       }
     },
@@ -9158,7 +9158,7 @@
     },
     {
       "description": "Steam friend matching for players signed in with Steam",
-      "name": "Steam Link"
+      "name": "Steam Integration"
     },
     {
       "description": "Submit feedback from your application. Returns simple 'ok' or error responses.",

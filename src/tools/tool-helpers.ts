@@ -150,7 +150,7 @@ export function errorCode(body: string): string | null {
 }
 
 /**
- * Recovery text for the Steam Link and provider linking statuses. They come
+ * Recovery text for the Steam Integration and provider linking statuses. They come
  * as `authStatus` (sign in and link) or `code` (friend match) in the error
  * body and are named in plain words, so an agent does not have to guess.
  */
@@ -200,7 +200,7 @@ function steamStatusHint(body: string): string | null {
 /**
  * Returns a formatted error tool result. When the body carries a stable
  * error `code` (for example COSMETIC_LOCKED), it is named in the text. The
- * Steam Link and provider linking statuses get one extra line with the cause
+ * Steam Integration and provider linking statuses get one extra line with the cause
  * and the next step, and RATE_LIMITED names retryAfterSeconds.
  */
 export function errorResponse(error: unknown): ToolResult {
