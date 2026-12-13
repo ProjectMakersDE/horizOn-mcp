@@ -76,7 +76,7 @@ describe("Steam sign in over actual MCP transport", () => {
   });
 });
 
-describe("Steam link and provider linking", () => {
+describe("Linking Steam and other providers", () => {
   it("links with the player's own session and body", async () => {
     reply(200, { userId, steamId, isAnonymous: false, authStatus: "AUTHENTICATED" });
     const result = await call("horizon_link_steam", { ...session, steamTicket: ticket, preferredLanguage: "de" });
