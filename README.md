@@ -251,7 +251,7 @@ Feature availability follows the selected backend and project configuration. Rea
 
 ## Admin Tools (v1.2+)
 
-With an **Account Key** (creatable in your horizOn Dashboard -> API Keys -> Create -> **Account Key**), the MCP server exposes additional tools that let Claude manage your dashboard -- projects, remote config, news, email templates, gift codes, users, leaderboards, cloud-save data, crash reports, feedback, user logs, SMTP, and Validated Actions (rules, runs, player values and the evidence review).
+With an **Account Key** (creatable in your horizOn Dashboard -> API Keys -> Create -> **Account Key**), the MCP server exposes additional tools that let Claude manage your dashboard -- projects, remote config, news, email templates, gift codes, users, leaderboards, cloud-save data, crash reports, feedback, user logs, SMTP, Steam and Apple sign in configuration, and Validated Actions (rules, runs, player values and the evidence review).
 
 ### How to get your Account Key
 
@@ -304,6 +304,8 @@ Admin tools carry the same annotations as the player tools: list, get and statis
 | `horizon_admin_localization_*` | Manage scoped localization entries |
 | `horizon_admin_player_values_*` | Read/replace catalogue with If-Match, inspect minimal guards and correct balances with an original note/hash |
 | `horizon_admin_projects_*` | Project API key management (create/update/regenerate/revoke/delete) |
+| `horizon_admin_steam_config_*` | Steam Link configuration per Project API key: get, set (App ID, write only publisher Web API key, switches), test at Valve, delete (disable and remove the key) |
+| `horizon_admin_apple_config_*` | Sign in with Apple configuration per Project API key: get, set (full replace), test (formats, optional sample token audience), delete |
 | `horizon_admin_remoteconfig_*` | Remote config CRUD |
 | `horizon_admin_news_*` | Multilingual news (titles/messages as `{lang: content}`) |
 | `horizon_admin_emailtemplates_*` | Multilingual email templates with variables |
