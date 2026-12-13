@@ -1854,6 +1854,17 @@
         ],
         "type": "object"
       },
+      "RecoveryTokenResponse": {
+        "properties": {
+          "anonymousToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "anonymousToken"
+        ],
+        "type": "object"
+      },
       "RedeemGiftCodeRequest": {
         "properties": {
           "campaignId": {
@@ -2331,6 +2342,9 @@
             "minLength": 0,
             "type": "string"
           },
+          "rotateAnonymousToken": {
+            "type": "boolean"
+          },
           "type": {
             "enum": [
               "EMAIL",
@@ -2343,6 +2357,7 @@
         },
         "required": [
           "includeRefreshToken",
+          "rotateAnonymousToken",
           "type"
         ],
         "type": "object"
@@ -2354,6 +2369,9 @@
           },
           "accessTokenExpiresAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "anonymousToken": {
             "type": "string"
           },
           "appleUserId": {
@@ -8054,6 +8072,68 @@
         ]
       }
     },
+    "/api/v1/app/user-management/recovery-token/regenerate": {
+      "post": {
+        "description": "\nIssues a new recovery token (`anonymousToken`) for the signed-in guest and invalidates the\nold one at once, without a grace period. Use it when a recovery code may have leaked.\nRequires the player's session in the Authorization header (Bearer) and the project's X-API-Key.\nReturns 404 when the session is invalid or belongs to no guest of this project.\n        ",
+        "operationId": "regenerateRecoveryToken",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "New recovery token issued"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "Missing Authorization header"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "Invalid session, or the session belongs to no guest of this project"
+          },
+          "429": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Regenerate the recovery token of a guest",
+        "tags": [
+          "User Management"
+        ]
+      }
+    },
     "/api/v1/app/user-management/refresh-session": {
       "post": {
         "description": "\nExchanges a valid refresh token for a new access token and a new refresh token.\nThe supplied refresh token is single-use. Reuse revokes its complete token family.\nThe X-API-Key must belong to the same account and project as the original session.\nStable errors: REFRESH_TOKEN_INVALID, REFRESH_TOKEN_EXPIRED, REFRESH_TOKEN_REVOKED,\nREFRESH_TOKEN_REUSED, REFRESH_TOKEN_SCOPE_MISMATCH, and REFRESH_USER_INVALID.\n        ",
@@ -8149,7 +8229,7 @@
     },
     "/api/v1/app/user-management/signin": {
       "post": {
-        "description": "\nAuthenticates an existing user with their credentials and returns authentication tokens.\n\nThis endpoint validates user credentials and returns different status codes based on the authentication result:\n- Successful authentication returns user details and auth tokens\n- Invalid credentials or missing user returns appropriate error status\n- Unverified or deactivated accounts are rejected\n\nThe request must include a valid API key in the X-API-Key header.\nRate limiting is applied based on the account making the request to prevent brute force attacks.\n        ",
+        "description": "\nAuthenticates an existing user with their credentials and returns authentication tokens.\n\nThis endpoint validates user credentials and returns different status codes based on the authentication result:\n- Successful authentication returns user details and auth tokens\n- Invalid credentials or missing user returns appropriate error status\n- Unverified or deactivated accounts are rejected\n\nThe request must include a valid API key in the X-API-Key header.\nEmail addresses are matched case-insensitively.\nRate limits (429 with Retry-After): per account, EMAIL sign-ins per IP and per address, and\na lock of 30 seconds doubling up to 15 minutes after repeated wrong passwords for one address.\nANONYMOUS: send `rotateAnonymousToken: true` to receive a new `anonymousToken` in the response,\nthe presented one keeps working for one hour.\n        ",
         "operationId": "signIn",
         "requestBody": {
           "content": {
@@ -8200,7 +8280,7 @@
                 }
               }
             },
-            "description": "User not verified or account deactivated"
+            "description": "USER_NOT_VERIFIED: the password was correct but the email is not verified yet. Intentional and no enumeration oracle, a wrong password or unknown address always answers 401 INVALID_CREDENTIALS (TASK-1178)"
           },
           "404": {
             "content": {
