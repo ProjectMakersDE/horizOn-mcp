@@ -1,3 +1,10 @@
+## [1.16.1](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.16.0...v1.16.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **docs:** restore the Steam friends match response and Steam achievement names from the live server 1.85.1 ([6bc5daf](https://github.com/ProjectMakersDE/horizOn-mcp/commit/6bc5daf2ad924444eb3eb7735400b260a8f76668))
+
 # [1.16.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.15.0...v1.16.0) (2026-12-14)
 
 
