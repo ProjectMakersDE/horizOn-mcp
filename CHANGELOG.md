@@ -1,3 +1,23 @@
+# [1.16.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.15.0...v1.16.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **admin:** describe the wider reach of project-scoped account keys (TASK-1181) ([41e72f7](https://github.com/ProjectMakersDE/horizOn-mcp/commit/41e72f7f661286892de5bebf5033f33db89d300f))
+* **api-reference:** refresh the App API snapshot from the hosted OpenAPI (TASK-1202) ([a809ee0](https://github.com/ProjectMakersDE/horizOn-mcp/commit/a809ee0abc36805c6e65cc02785a5cf6f5e9bd7d))
+* **docs:** app OpenAPI snapshot from the live server 1.85.0 ([a2810a9](https://github.com/ProjectMakersDE/horizOn-mcp/commit/a2810a9a5d28cf92a77b6d25f61ae81de82cba9e))
+* make MCP tool schemas compatible with RE2 ([08910f0](https://github.com/ProjectMakersDE/horizOn-mcp/commit/08910f0ea241817323a60fa6f95cf89731005a18))
+* **steam:** call the Steam feature Steam Integration ([622d525](https://github.com/ProjectMakersDE/horizOn-mcp/commit/622d5257e8dd9f6f96ee66b7276ea0c207b8df91))
+* **steam:** describe linking Steam without the old feature name ([576f32e](https://github.com/ProjectMakersDE/horizOn-mcp/commit/576f32e71865f2cc28beef9643e68fa926fce713))
+* **steam:** newlyUnlocked stays a key list, Steam names come in newlyUnlockedSteamApiNames (TASK-1202) ([bc74894](https://github.com/ProjectMakersDE/horizOn-mcp/commit/bc74894be5f82ede22c19ca508cb359314a7c4a1))
+* **steam:** send Steam signin language as Accept-Language, add Steam to the OpenAPI snapshot, document both link 409 shapes (TASK-1202) ([714c6ca](https://github.com/ProjectMakersDE/horizOn-mcp/commit/714c6caf22adaaf176fa735fca7da4c203739999))
+
+
+### Features
+
+* **admin:** Steam and Apple sign in config tools for Account Keys ([464d2ae](https://github.com/ProjectMakersDE/horizOn-mcp/commit/464d2ae3e91c9c2e82f95aacb75d994d9557e72a))
+* **steam:** add Steam signin, link and friend match tools and steamApiName output (TASK-1202) ([de679be](https://github.com/ProjectMakersDE/horizOn-mcp/commit/de679bedb8947d6cfb4668abc50a0cc9a88b0ed8))
+
 # [1.15.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.14.0...v1.15.0) (2026-12-01)
 
 
