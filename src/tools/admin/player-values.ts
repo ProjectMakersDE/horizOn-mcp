@@ -10,8 +10,10 @@ const name = z.string().min(1).refine(v => v.trim().length > 0 && Buffer.byteLen
 const amount = z.object({ key: valueKey, amount: safeValue.min(1) });
 const definitions = z.array(z.object({
   key: valueKey, name, initialBalance: safeValue.optional(), maxBalance: safeValue.optional(), dailyCap: safeValue.nullable().optional(),
+  dailyRefillTo: safeValue.min(1).nullable().optional().describe("Daily refill target: on the first access of a new UTC day the balance rises to this value when it is lower (no earned credit, no carry-over). 1 to maxBalance; null or left out for none"),
   adjustment: z.object({ enabled: z.boolean().optional(), maxPerCall: safeValue.optional(), dailyLimit: safeValue.nullable().optional(), minimumBalance: safeValue.optional() }).optional(),
-})).max(256).describe("Complete definitions under current System Config; the compact identity register has256 lifetime slots. Omitted definitions are archived without deleting balances");
+}).refine(definition => definition.dailyRefillTo == null || definition.maxBalance === undefined || definition.dailyRefillTo <= definition.maxBalance,
+  "dailyRefillTo must not exceed maxBalance")).max(256).describe("Complete definitions under current System Config; the compact identity register has256 lifetime slots. Omitted definitions are archived without deleting balances");
 const offers = z.array(z.object({
   key: valueKey, name, active: z.boolean().optional(), costs: z.array(amount).min(1).max(8), rewards: z.array(amount).max(8), itemRewards: itemRewards.optional(),
   purchasesPerDay: z.null().optional().describe("Compatibility field; nonnull offer daily limits are no longer supported"),

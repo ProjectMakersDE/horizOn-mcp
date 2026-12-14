@@ -71,6 +71,21 @@ describe("player values over MCP and HTTP transport", () => {
     expect(options.headers).not.toHaveProperty("X-API-Key");
     expect(JSON.parse(options.body as string)).toEqual({ definitions, offers: [] });
   });
+  it("passes the daily refill target of a definition through and refuses it above maxBalance", async () => {
+    const definitions = [
+      { key: "ticket", name: "Ticket", initialBalance: 3, maxBalance: 3, dailyCap: null, dailyRefillTo: 3 },
+      { key: "gold", name: "Gold", dailyRefillTo: null },
+    ];
+    await call("horizon_admin_player_values_config_set", { projectApiKeyId, expectedRevision: 4, definitions, offers: [] });
+    const [, options] = request.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(options.body as string)).toEqual({ definitions, offers: [] });
+    for (const dailyRefillTo of [0, 4, 1.5, 9007199254740992]) {
+      const result = await call("horizon_admin_player_values_config_set", { projectApiKeyId, expectedRevision: 4, offers: [],
+        definitions: [{ key: "ticket", name: "Ticket", maxBalance: 3, dailyRefillTo }] });
+      expect(result.isError, String(dailyRefillTo)).toBe(true);
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+  });
   it("routes bounded history and corrections to the selected project and retains the support note", async () => {
     await call("horizon_admin_player_values_config_get", { projectApiKeyId });
     await call("horizon_admin_player_values_player_get", { projectApiKeyId, userId });
