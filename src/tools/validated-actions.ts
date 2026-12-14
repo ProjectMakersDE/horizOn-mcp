@@ -18,6 +18,7 @@ import { PLAYER_STATE_OUTPUT } from "./output-schemas.js";
 const RUNS_PATH = "/api/v1/app/validated-actions/runs";
 const SUBMIT_PATH = "/api/v1/app/validated-actions/submit";
 const STATE_PATH = "/api/v1/app/validated-actions/state";
+const TARGETS_PATH = "/api/v1/app/validated-actions/targets";
 
 /** Upload path of a requested input log (Part 3, TASK-888). */
 export function evidencePath(runId: string): string {
@@ -224,6 +225,8 @@ const START_ERRORS =
   "Errors carry a stable code in the body and the error result names it: 400 for a bad context field, 400 INITIAL_STATE_INVALID_ENCODING (initialState not standard base64), " +
   "413 INITIAL_STATE_TOO_LARGE (decoded initialState above the plan's evidenceMaxBytes), 401 SESSION_REQUIRED, 403 SESSION_FORBIDDEN, " +
   "404 PLAYER_NOT_FOUND or LEADERBOARD_NOT_FOUND, 429 RUN_RATE_LIMITED (per player and hour) or RUN_CAPACITY_REACHED (account per UTC hour; do not retry automatically, the wait can be an hour), " +
+  "422 INSUFFICIENT_BALANCE (start costs above the balance), TARGET_INVALID (targetRef malformed, foreign or for another board or period), TARGET_EXPIRED (load the targets again), " +
+  "TARGET_UNAVAILABLE (the opponent has no valid defense anymore) or TEAM_INVALID (initialState team outside the simulation bounds); all of these are checked before anything is booked, no ticket is issued. " +
   "503 VALIDATED_ACTIONS_UNAVAILABLE (server has no ticket key). After 401 sign in again; after 403 SESSION_FORBIDDEN pass the userId that signed in.";
 
 const SUBMIT_ERRORS =
@@ -232,7 +235,9 @@ const SUBMIT_ERRORS =
   "404 PLAYER_NOT_FOUND or LEADERBOARD_NOT_FOUND; 422 TICKET_INVALID, TICKET_EXPIRED, TICKET_FOREIGN, TICKET_CONSUMED, LEADERBOARD_MISMATCH; " +
   "422 rule codes STAGE_REQUIRED, STAGE_UNKNOWN, SCORE_ABOVE_MAX, SCORE_BELOW_MIN, STAGE_SCORE_ABOVE_MAX, STAGE_SCORE_BELOW_MIN, DURATION_TOO_SHORT, SCORE_RATE_TOO_HIGH " +
   "and value codes UNKNOWN_VALUE_KEY (key not defined in the rules' values, also when the rules define none), DUPLICATE_VALUE_KEY, EARNED_ABOVE_MAX (above maxPerRun), " +
-  "EARNED_BELOW_MIN (below minPerRun), INSUFFICIENT_BALANCE (spend larger than the balance) (the ticket is consumed, start a new run); 503 VALIDATED_ACTIONS_UNAVAILABLE. " +
+  "EARNED_BELOW_MIN (below minPerRun), INSUFFICIENT_BALANCE (spend larger than the balance) (the ticket is consumed, start a new run); " +
+  "422 SCORE_MISMATCH (simulation boards: the score differs from the server replay, ticket used up) and EARNED_NOT_ALLOWED (simulation boards take no earned); " +
+  "422 TICKET_CONSUMED only when a used ticket is sent with a different payload (an identical repeat returns the stored result with replayed true); 503 VALIDATED_ACTIONS_UNAVAILABLE. " +
   "After a 422 rule or value code or SCORE_LIMIT_REACHED the ticket is spent; after 401, 404, 429 or 503 the same ticket may be sent again. " +
   "Local errors (no request sent, ticket kept): INVALID_INPUT_LOG_HASH when the hash input was missing, doubled or malformed, DUPLICATE_VALUE_KEY when earned lists a key twice.";
 
@@ -267,11 +272,15 @@ export function registerValidatedActionsTools(server: McpServer): void {
       avoid: "normal boards where the client may write its own score (use horizon_submit_score) and reading balances (use horizon_get_state).",
       requires:
         SESSION_REQUIRED + " Pass leaderboardKey to bind the ticket to a board (it must exist; 'default' is created on first use). " +
-        "Optionally declare the start context (gameVersion, contentVersion, simulationVersion, replayFormatVersion, contentDigest, initialStateBase64); the server binds it with its own start values (rule version, balances, seed) into the run, and a sus run keeps it in its review package. The server never reads the cloud save; send the start state a replay needs as initialStateBase64.",
-      effects: "issues a new ticket per call and counts against the run limits per player and per account; unused tickets simply expire.",
+        "Optionally declare the start context (gameVersion, contentVersion, simulationVersion, replayFormatVersion, contentDigest, initialStateBase64); the server binds it with its own start values (rule version, balances, seed) into the run, and a sus run keeps it in its review package. The server never reads the cloud save; send the start state a replay needs as initialStateBase64. " +
+        "A simulation board (autobattle-v1) requires initialStateBase64 with the UTF-8 JSON {\"attackers\":[{id, hp, damage, defense, period, healer}]}. " +
+        "To attack an opponent pass its targetRef from horizon_get_validated_targets.",
+      effects:
+        "issues a new ticket per call and counts against the run limits per player and per account; unused tickets simply expire. " +
+        "Start costs of the rules (for example one ticket value) are booked atomically with the start and are not refunded when the run is abandoned.",
       returns:
-        "{runId, ticket, seed, leaderboardKey, issuedAt, expiresAt, expiresInSeconds}. Seed the game's deterministic randomness with seed, record the input log, " +
-        "then send the result with horizon_submit_validated and the unchanged ticket before expiresAt.",
+        "{runId, ticket, seed, leaderboardKey, issuedAt, expiresAt, expiresInSeconds, state, costs}. state is the player's server-owned values after the start costs (null without values), costs the booked start costs [{key, amount}] (empty without start costs). " +
+        "Seed the game's deterministic randomness with seed, record the input log, then send the result with horizon_submit_validated and the unchanged ticket before expiresAt.",
       errors: START_ERRORS,
     }),
     inputSchema: {
@@ -296,9 +305,15 @@ export function registerValidatedActionsTools(server: McpServer): void {
         .describe(
           "Bytes the simulation starts from as standard base64 (sent as context.initialState); decoded at most the plan's evidenceMaxBytes (32,768 bytes by default). Optional",
         ),
+      targetRef: z
+        .string()
+        .min(1)
+        .max(1024)
+        .optional()
+        .describe("Sealed opponent reference from horizon_get_validated_targets, sent unchanged. Omit for a run without an opponent"),
     },
     annotations: ADDITIVE_WRITE,
-  }, async ({ userId, sessionToken, leaderboardKey, gameVersion, contentVersion, simulationVersion, replayFormatVersion, contentDigest, initialStateBase64 }) => {
+  }, async ({ userId, sessionToken, leaderboardKey, gameVersion, contentVersion, simulationVersion, replayFormatVersion, contentDigest, initialStateBase64, targetRef }) => {
     const built = buildStartContext({ gameVersion, contentVersion, simulationVersion, replayFormatVersion, contentDigest, initialStateBase64 });
     if ("error" in built) {
       return {
@@ -314,6 +329,7 @@ export function registerValidatedActionsTools(server: McpServer): void {
       const body: Record<string, unknown> = { userId };
       if (leaderboardKey) body.leaderboardKey = leaderboardKey;
       if (built.context) body.context = built.context;
+      if (targetRef) body.targetRef = targetRef;
       const result = await client.post(RUNS_PATH, body, sessionHeaders(sessionToken));
       return jsonResponse(result);
     } catch (error) {
@@ -333,10 +349,11 @@ export function registerValidatedActionsTools(server: McpServer): void {
         "score is required when a board is targeted (the ticket's board, or leaderboardKey) and ignored otherwise. " +
         "Send earned ({key, amount}[]) only when the API key's rules define values: positive amounts earn, negative amounts spend.",
       effects:
-        "consumes the ticket (single use, also when rejected); an accepted run writes the score (best score kept) and changes the balances of earned values. " +
-        "The same ticket cannot be submitted twice.",
+        "consumes the ticket (single use, also when rejected); an accepted run writes the score (best score kept, on a SUM board the score is added) and changes the balances of earned values. " +
+        "Sending the same ticket again with the identical payload returns the stored first result with replayed true and books nothing; a different payload fails with TICKET_CONSUMED.",
       returns:
-        "{accepted, runId, leaderboardKey, score, bestScore, isNewHighScore, rank, durationSeconds, state, evidence, sus} plus inputLogHash (the hash that was sent). " +
+        "{accepted, runId, leaderboardKey, score, bestScore, isNewHighScore, rank, durationSeconds, state, evidence, sus, replayed} plus inputLogHash (the hash that was sent). " +
+        "replayed is true for a repeated delivery (false otherwise, also on older servers). On a SUM board bestScore is the new sum. " +
         SUS_RESULT_NOTE + " " +
         STATE_RESULT_NOTE + " " +
         EVIDENCE_RESULT_NOTE,
@@ -430,7 +447,7 @@ export function registerValidatedActionsTools(server: McpServer): void {
     try {
       const result = await client.post<Record<string, unknown> | null>(SUBMIT_PATH, body, sessionHeaders(sessionToken));
       const response = result ?? {};
-      return jsonResponse({ ...response, sus: response.sus === true, inputLogHash: resolved.hash });
+      return jsonResponse({ ...response, sus: response.sus === true, replayed: response.replayed === true, inputLogHash: resolved.hash });
     } catch (error) {
       return errorResponse(error);
     }
@@ -465,6 +482,44 @@ export function registerValidatedActionsTools(server: McpServer): void {
     try {
       const result = await client.get(STATE_PATH, { userId }, sessionHeaders(sessionToken));
       return structuredResponse(result);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  });
+
+  // --- Opponents of a board with targeting (TASK-1206) ---
+  server.registerTool("horizon_get_validated_targets", {
+    title: "Get Validated Run Targets",
+    description: describeTool({
+      summary: "Lists the opponents a player may attack on a board with targeting: the players directly ahead in the current period, each with a sealed targetRef.",
+      use: "before horizon_start_run on a PvP board: pick a target and pass its targetRef; a win earns its distance in points.",
+      avoid: "the public ranking (use horizon_get_leaderboard_top) and boards without targeting in their rules (the server refuses them).",
+      requires: SESSION_REQUIRED + " leaderboardKey of a board whose rule block has targeting.",
+      effects: "None (read only). A reference keeps the distance shown at load time until it expires.",
+      returns:
+        "{period: {start, end}, own: {position, score} or null without an entry, serverTime, targets: [{targetRef, targetUserId, username, position, score, distance, fallback, profile}]}. " +
+        "Targets are ordered nearest first (distance 1 = directly ahead). Players without a defense object are skipped; when too few real places exist the server fills in owners of the defense collection with fallback true and distance = fallbackPoints.",
+      errors:
+        "The error result names the stable code: 401 SESSION_REQUIRED, 403 SESSION_FORBIDDEN, 404 PLAYER_NOT_FOUND or LEADERBOARD_NOT_FOUND, 4xx when the board has no targeting, 429 without code (account request limit).",
+    }),
+    inputSchema: {
+      userId: userIdSchema,
+      sessionToken: sessionTokenSchema,
+      leaderboardKey: z
+        .string()
+        .min(1)
+        .max(64)
+        .regex(/^[a-z0-9_-]+$/, "Lowercase alphanumeric with - or _")
+        .describe("Board key with targeting in its rules, from horizon_list_leaderboards"),
+    },
+    annotations: READ_ONLY,
+  }, async ({ userId, sessionToken, leaderboardKey }) => {
+    const client = createApiClientFromEnv();
+    if (!client) return noApiKeyResponse();
+
+    try {
+      const result = await client.get(TARGETS_PATH, { userId, leaderboardKey }, sessionHeaders(sessionToken));
+      return jsonResponse(result);
     } catch (error) {
       return errorResponse(error);
     }

@@ -72,6 +72,7 @@ const SUBMIT_RESPONSE = {
   state: null,
   evidence: null,
   sus: false,
+  replayed: false,
 };
 
 const STATE_RESPONSE = {
@@ -183,7 +184,8 @@ describe("registerValidatedActionsTools", () => {
     expect(registeredTools.has("horizon_submit_validated")).toBe(true);
     expect(registeredTools.has("horizon_get_state")).toBe(true);
     expect(registeredTools.has("horizon_upload_evidence")).toBe(true);
-    expect(registeredTools.size).toBe(4);
+    expect(registeredTools.has("horizon_get_validated_targets")).toBe(true);
+    expect(registeredTools.size).toBe(5);
   });
 
   it("uploads evidence as base64 of the text bytes with the Bearer session", async () => {
@@ -541,6 +543,83 @@ describe("registerValidatedActionsTools", () => {
 
     expect(JSON.parse(result.content[0].text)).toEqual({ ...SUBMIT_RESPONSE, sus: true, inputLogHash: HASH_ABC });
     expect(description("horizon_submit_validated")).toContain("sus is true");
+  });
+
+  it("passes replayed of a repeated delivery through and reads a missing one as false", async () => {
+    registerValidatedActionsTools(createMockServer());
+    const { handler } = registeredTools.get("horizon_submit_validated")!;
+
+    mockedCreateApiClient.mockReturnValue({ post: vi.fn().mockResolvedValue({ ...SUBMIT_RESPONSE, replayed: true }) } as any);
+    const repeated = await handler({ userId: USER_ID, sessionToken: "s", ticket: TICKET, inputLogHash: HASH_ABC, score: 5 });
+    expect(JSON.parse(repeated.content[0].text)).toEqual({ ...SUBMIT_RESPONSE, replayed: true, inputLogHash: HASH_ABC });
+
+    const { replayed: _omitted, ...oldResponse } = SUBMIT_RESPONSE;
+    mockedCreateApiClient.mockReturnValue({ post: vi.fn().mockResolvedValue(oldResponse) } as any);
+    const old = await handler({ userId: USER_ID, sessionToken: "s", ticket: TICKET, inputLogHash: HASH_ABC, score: 5 });
+    expect(JSON.parse(old.content[0].text).replayed).toBe(false);
+  });
+
+  it("starts a run against an opponent with targetRef and returns the start costs", async () => {
+    registerValidatedActionsTools(createMockServer());
+
+    const response = {
+      ...RUN_RESPONSE,
+      state: { day: "2026-12-10", values: [{ key: "ticket", balance: 2, earnedToday: 0, dailyCap: null }] },
+      costs: [{ key: "ticket", amount: 1 }],
+    };
+    const mockPost = vi.fn().mockResolvedValue(response);
+    mockedCreateApiClient.mockReturnValue({ post: mockPost } as any);
+
+    const { handler } = registeredTools.get("horizon_start_run")!;
+    const result = await handler({ userId: USER_ID, sessionToken: "s", leaderboardKey: "arena", targetRef: "sealed.ref-1" });
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/api/v1/app/validated-actions/runs",
+      { userId: USER_ID, leaderboardKey: "arena", targetRef: "sealed.ref-1" },
+      { Authorization: "Bearer s" },
+    );
+    expect(JSON.parse(result.content[0].text)).toEqual(response);
+  });
+
+  it("names the refused start codes in the error result and documents them", async () => {
+    registerValidatedActionsTools(createMockServer());
+
+    for (const code of ["INSUFFICIENT_BALANCE", "TARGET_INVALID", "TARGET_EXPIRED", "TARGET_UNAVAILABLE", "TEAM_INVALID"]) {
+      const body = JSON.stringify({ status: 422, code, message: "refused" });
+      mockedCreateApiClient.mockReturnValue({ post: vi.fn().mockRejectedValue(new HorizonApiError(422, body)) } as any);
+      const { handler } = registeredTools.get("horizon_start_run")!;
+      const result = await handler({ userId: USER_ID, sessionToken: "s", leaderboardKey: "arena", targetRef: "r" });
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain(`HTTP 422, code ${code}`);
+      expect(description("horizon_start_run")).toContain(code);
+    }
+    expect(description("horizon_submit_validated")).toContain("SCORE_MISMATCH");
+    expect(description("horizon_submit_validated")).toContain("EARNED_NOT_ALLOWED");
+    expect(inputSchema("horizon_start_run").targetRef.safeParse("").success).toBe(false);
+  });
+
+  it("reads the opponents of a board with the Bearer session", async () => {
+    registerValidatedActionsTools(createMockServer());
+
+    const response = {
+      period: { start: "2026-12-07T00:00:00Z", end: "2026-12-14T00:00:00Z" },
+      own: null,
+      serverTime: "2026-12-10T18:00:00Z",
+      targets: [{ targetRef: "r1", targetUserId: USER_ID, username: "Nora", position: 3, score: 40, distance: 1, fallback: false, profile: {} }],
+    };
+    const mockGet = vi.fn().mockResolvedValue(response);
+    mockedCreateApiClient.mockReturnValue({ get: mockGet } as any);
+
+    const { handler } = registeredTools.get("horizon_get_validated_targets")!;
+    const result = await handler({ userId: USER_ID, sessionToken: "session-1206", leaderboardKey: "arena" });
+
+    expect(mockGet).toHaveBeenCalledWith(
+      "/api/v1/app/validated-actions/targets",
+      { userId: USER_ID, leaderboardKey: "arena" },
+      { Authorization: "Bearer session-1206" },
+    );
+    expect(JSON.parse(result.content[0].text)).toEqual(response);
+    expect(inputSchema("horizon_get_validated_targets").leaderboardKey.safeParse("Arena").success).toBe(false);
   });
 
   it("reads a missing sus of an older server as false", async () => {

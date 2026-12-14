@@ -87,6 +87,27 @@ describe("admin validated actions config tools over MCP", () => {
     expect(JSON.parse(options.body as string)).toEqual({ apiKeyId: PROJECT_KEY, rules });
   });
 
+  it("passes start costs, targeting and simulation of a rule block through unchanged", async () => {
+    const rules = {
+      formatVersion: 1,
+      leaderboards: {
+        arena: {
+          startCosts: [{ key: "ticket", amount: 1 }],
+          targeting: { maxTargets: 3, refLifetimeSeconds: 900, defenseCollection: "defense", fallbackPoints: 1 },
+          simulation: {
+            type: "autobattle-v1",
+            mode: "duel",
+            attackers: 3,
+            maxTicks: 600,
+            unitBounds: { maxHp: 500, maxDamage: 80, minPeriod: 2, maxPeriod: 20, maxDefense: 50 },
+          },
+        },
+      },
+    };
+    await client.callTool({ name: "horizon_admin_validated_rules_set", arguments: { projectApiKeyId: PROJECT_KEY, rules } });
+    expect(JSON.parse(lastCall().options.body as string)).toEqual({ apiKeyId: PROJECT_KEY, rules });
+  });
+
   it("deletes the rules with apiKeyId as query parameter and reports it", async () => {
     request.mockResolvedValueOnce(new Response(null, { status: 204 }));
     const result = (await client.callTool({

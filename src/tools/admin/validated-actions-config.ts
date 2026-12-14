@@ -106,7 +106,7 @@ export function registerAdminValidatedActionsConfigTools(server: McpServer): voi
       description: describeTool(
         {
           summary:
-            "Replaces the whole Validated Actions rule set of one Project API key (score limits, durations, stage rules, soft thresholds and server-owned values).",
+            "Replaces the whole Validated Actions rule set of one Project API key (score limits, durations, stage rules, soft thresholds, server-owned values, start costs, targeting and simulation).",
           use: "changing the rules: read them with horizon_admin_validated_rules_get, change the rules object, send the complete object here.",
           avoid: "going back to the defaults (use horizon_admin_validated_rules_delete) or small reads (use horizon_admin_validated_rules_get).",
           requires: OWN_PROJECT_SCOPE,
@@ -126,7 +126,10 @@ export function registerAdminValidatedActionsConfigTools(server: McpServer): voi
         rules: z
           .record(z.string(), z.unknown())
           .describe(
-            "Complete rule set object, formatVersion 1, for example {\"formatVersion\": 1, \"defaults\": {\"maxScore\": 1000000, \"minDurationSeconds\": 30}}. Parsed strictly: integers only, unknown fields rejected",
+            "Complete rule set object, formatVersion 1, for example {\"formatVersion\": 1, \"defaults\": {\"maxScore\": 1000000, \"minDurationSeconds\": 30}}. Parsed strictly: integers only, unknown fields rejected. " +
+              "A rule block (defaults or leaderboards.<key>) may also hold startCosts [{key, amount}] (amount at least 1, at most 8 entries, Player Value keys that exist; booked atomically at run start, INSUFFICIENT_BALANCE otherwise), " +
+              "targeting {maxTargets, refLifetimeSeconds, defenseCollection, fallbackPoints} (opponent list with sealed targetRef, see horizon_get_validated_targets) and " +
+              "simulation {type \"autobattle-v1\", mode \"duel\" or \"boss\", attackers, maxTicks, unitBounds {maxHp, maxDamage, minPeriod, maxPeriod, maxDefense}, boss {id, hp, damage, defense, period, healer}} (the server replays the run and checks the score). These fields are passed through unchanged",
           ),
       },
       annotations: DESTRUCTIVE_WRITE,

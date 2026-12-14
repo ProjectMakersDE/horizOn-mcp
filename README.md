@@ -79,7 +79,7 @@ Documentation resources are served directly from the MCP server. No API key requ
 
 Live API tools that call the horizOn backend. Requires a valid API key.
 
-`horizon_submit_score`, `horizon_save_cloud_data`, `horizon_load_cloud_data`, `horizon_prepare_gift_code`, `horizon_redeem_gift_code`, `horizon_get_profile`, `horizon_set_profile`, `horizon_start_run`, `horizon_submit_validated`, `horizon_get_state` and `horizon_upload_evidence` also need the player's session: sign in first and pass the returned `accessToken` as `sessionToken`.
+`horizon_submit_score`, `horizon_save_cloud_data`, `horizon_load_cloud_data`, `horizon_prepare_gift_code`, `horizon_redeem_gift_code`, `horizon_get_profile`, `horizon_set_profile`, `horizon_start_run`, `horizon_submit_validated`, `horizon_get_state`, `horizon_get_validated_targets` and `horizon_upload_evidence` also need the player's session: sign in first and pass the returned `accessToken` as `sessionToken`.
 
 The four player-value tools also require the same player session. Never generate another operation ID automatically after an uncertain result.
 
@@ -126,9 +126,10 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_get_player_value_offers` | Read configured offers for the player |
 | `horizon_purchase_player_value_offer` | Purchase atomically with a caller-persisted operation ID |
 | `horizon_adjust_player_value` | Adjust within explicitly enabled limits with a stable ID and reason |
-| `horizon_start_run` | Start a server-checked run: single-use ticket with a server seed, optionally bound to a board and with a start context (game, content, simulation and replay format versions, content digest, initial state as base64) |
-| `horizon_submit_validated` | Submit a run result with the ticket and the SHA-256 input log hash (given, or computed locally from base64 bytes or text), optionally with `earned` server-owned values; returns `sus` (accepted but over a soft threshold); rejections name their `code` |
+| `horizon_start_run` | Start a server-checked run: single-use ticket with a server seed, optionally bound to a board, an opponent (`targetRef`) and with a start context (game, content, simulation and replay format versions, content digest, initial state as base64); returns the booked start `costs` and `state` |
+| `horizon_submit_validated` | Submit a run result with the ticket and the SHA-256 input log hash (given, or computed locally from base64 bytes or text), optionally with `earned` server-owned values; returns `sus` (accepted but over a soft threshold) and `replayed` (stored result of an identical repeat); rejections name their `code` |
 | `horizon_get_state` | Read the player's server-owned values (balance, earned today, daily cap per value key); read only |
+| `horizon_get_validated_targets` | List the opponents directly ahead on a board with targeting, each with a sealed `targetRef` for `horizon_start_run`; read only |
 | `horizon_upload_evidence` | Upload the input log (text or base64, encoded locally) of a run whose submit result asked for evidence; rejections name their `code` |
 | `horizon_get_statistics` | Reads a player's statistics snapshot and server operation window. |
 | `horizon_get_statistics_definitions` | Reads the project's statistics catalog conditionally by version. |

@@ -143,6 +143,7 @@ const PLAYER_TOOLS = [
   "horizon_start_run",
   "horizon_submit_validated",
   "horizon_get_state",
+  "horizon_get_validated_targets",
   "horizon_get_statistics",
   "horizon_get_statistics_definitions",
   "horizon_update_statistics",

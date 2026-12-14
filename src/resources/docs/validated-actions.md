@@ -50,6 +50,7 @@ All app endpoints need `X-API-Key` **and** the player's session `Authorization: 
 | `userId` | string (UUID) | Yes | The signed-in player |
 | `leaderboardKey` | string | No | Bind the ticket to this board (must exist, `default` is created on first use) |
 | `context` | object | No | Start context declared by the game (see below). Older SDKs omit it |
+| `targetRef` | string | No | Sealed opponent reference from [Get Targets](#get-targets); only on boards with `targeting` in their rules |
 
 `context` (every field optional, blank strings count as absent):
 
@@ -77,7 +78,9 @@ At run start the server also fixes, without client input, the rule set version, 
 
 `leaderboardKey` is `null` for an unbound ticket.
 
-Start errors besides the session and run limit codes: `400 INITIAL_STATE_INVALID_ENCODING` (`initialState` not standard base64), `413 INITIAL_STATE_TOO_LARGE` (decoded above `evidenceMaxBytes`), `400` without code for a bad `context` field.
+Start errors besides the session and run limit codes: `400 INITIAL_STATE_INVALID_ENCODING` (`initialState` not standard base64), `413 INITIAL_STATE_TOO_LARGE` (decoded above `evidenceMaxBytes`), `400` without code for a bad `context` field, and the `422` competition codes `INSUFFICIENT_BALANCE`, `TARGET_INVALID`, `TARGET_EXPIRED`, `TARGET_UNAVAILABLE` and `TEAM_INVALID` (see [Competitions](#competitions-start-costs-targets-and-simulation)). A refused start issues no ticket and books nothing.
+
+The start response carries `state` (the server-owned values after the start costs, `null` without values) and `costs` (the booked start costs `[{key, amount}]`, empty without start costs) next to `runId`, `ticket`, `seed`, `leaderboardKey`, `issuedAt`, `expiresAt` and `expiresInSeconds`.
 
 ### Submit Run
 
@@ -109,13 +112,16 @@ Blank `leaderboardKey` and `stage` count as absent. A run without board checks o
   "durationSeconds": 734,
   "state": null,
   "evidence": null,
-  "sus": false
+  "sus": false,
+  "replayed": false
 }
 ```
 
 `bestScore` is the player's row after the write and `rank` its 1-based position. For a run without board `leaderboardKey`, `score`, `bestScore` and `rank` are `null` and `isNewHighScore` is `false`. `state` is the server-owned player state after the run (see below); it is `null` when the rules define no values. `evidence` is `null`, or `{"required": true, "runId": "...", "uploadBefore": "...Z", "maxBytes": 32768}` when the server asks for the input log (see [Evidence](#evidence)). `sus` is `true` when the run was accepted but crossed a soft threshold of the rules; the game passes it on, the flag names stay on the server. Rejected runs are never sus, and an older server without the field reads as `false`.
 
 A run without board still applies `earned`, so a pure currency run needs no leaderboard.
+
+Sending a consumed ticket again with the identical payload (same `inputLogHash`, `score`, `stage`, `leaderboardKey` and `earned`) answers `200` with the stored first result and `"replayed": true`; nothing is booked twice, so a lost response can be retried safely. A different payload still fails with `422 TICKET_CONSUMED`. On a board with `scoreMode: "SUM"` the accepted score is added to the player's period sum, and `bestScore` is the new sum.
 
 Order of checks: rate limit, session, body, ticket (`TICKET_INVALID`, `TICKET_FOREIGN`, `TICKET_EXPIRED`), board (`LEADERBOARD_NOT_FOUND`, `LEADERBOARD_MISMATCH`), `SCORE_REQUIRED`, `PLAYER_NAME_REQUIRED`, rules, earned values (`UNKNOWN_VALUE_KEY` and `DUPLICATE_VALUE_KEY` over all entries first, then per entry `EARNED_ABOVE_MAX`, `EARNED_BELOW_MIN`, `INSUFFICIENT_BALANCE`), atomic ticket consumption (`TICKET_CONSUMED`), write, state credit.
 
@@ -140,6 +146,25 @@ Every key defined in the values of the rules is listed, sorted by key (balance `
 
 Errors: `401 SESSION_REQUIRED`, `403 SESSION_FORBIDDEN`, `404 PLAYER_NOT_FOUND`, `429` without body (account request limit).
 
+### Get Targets
+
+**`GET /api/v1/app/validated-actions/targets?userId={uuid}&leaderboardKey={key}`**
+
+Only for boards whose rule block has `targeting`. Lists the players directly ahead in the current period, nearest first, each with a sealed `targetRef` for the start call.
+
+```json
+{
+  "period": { "start": "2026-12-07T00:00:00Z", "end": "2026-12-14T00:00:00Z" },
+  "own": { "position": 12, "score": 340 },
+  "serverTime": "2026-12-10T18:00:00Z",
+  "targets": [
+    { "targetRef": "...", "targetUserId": "...", "username": "Nora", "position": 11, "score": 360, "distance": 1, "fallback": false, "profile": { } }
+  ]
+}
+```
+
+`own` is `null` without an entry in the period. Players without a defense object in `targeting.defenseCollection` are skipped. When too few real places exist, the server fills in owners of the defense collection with `fallback: true` and `distance = fallbackPoints`. A reference keeps the distance shown at load time until it expires (`refLifetimeSeconds`). Errors: `401 SESSION_REQUIRED`, `403 SESSION_FORBIDDEN`, `404 PLAYER_NOT_FOUND` or `LEADERBOARD_NOT_FOUND`.
+
 ### Upload Evidence
 
 **`PUT /api/v1/app/validated-actions/runs/{runId}/evidence`**
@@ -154,6 +179,18 @@ Errors: `401 SESSION_REQUIRED`, `403 SESSION_FORBIDDEN`, `404 PLAYER_NOT_FOUND`,
 Only after a submit answered with `evidence.required = true`, before `evidence.uploadBefore` (24 hours). One upload serves both a top N request and a sus package of the same run. The SHA-256 of the decoded bytes must equal the `inputLogHash` sent with the run. Checks in this order: encoded length, base64, decoded size, request exists for this player, not uploaded yet, window open, hash.
 
 Errors: `400 EVIDENCE_INVALID_ENCODING`, `401 SESSION_REQUIRED`, `403 SESSION_FORBIDDEN`, `404 EVIDENCE_NOT_REQUESTED` (also for a run of another player), `409 EVIDENCE_ALREADY_UPLOADED`, `410 EVIDENCE_EXPIRED` (the slot is freed), `413 EVIDENCE_TOO_LARGE`, `422 EVIDENCE_HASH_MISMATCH` (the request stays open: retry with the correct bytes until `uploadBefore`), `429` without body.
+
+## Competitions: start costs, targets and simulation
+
+A rule block (`defaults` or `leaderboards.<key>`) may carry three more objects. `horizon_admin_validated_rules_set` passes them through unchanged.
+
+| Field | Shape | Effect |
+|-------|-------|--------|
+| `startCosts` | `[{key, amount}]`, at most 8, `amount` at least 1, existing Player Value keys | Booked atomically with the start. Too low a balance answers `422 INSUFFICIENT_BALANCE` before anything else is booked. Not refunded when the run is abandoned |
+| `targeting` | `{maxTargets, refLifetimeSeconds, defenseCollection, fallbackPoints}` | Enables [Get Targets](#get-targets) and `targetRef` at start. A win earns its `distance` in points |
+| `simulation` | `{type: "autobattle-v1", mode: "duel" or "boss", attackers, maxTicks, unitBounds, boss}` | The server replays the run from `initialState` (UTF-8 JSON `{"attackers": [...]}`) and the seed. A different score fails with `422 SCORE_MISMATCH`; `earned` is refused with `422 EARNED_NOT_ALLOWED`; a team outside `unitBounds` fails at start with `422 TEAM_INVALID` |
+
+Start codes: `TARGET_INVALID` (malformed, foreign, or for another board or period), `TARGET_EXPIRED` (load the targets again), `TARGET_UNAVAILABLE` (the opponent no longer has a valid defense). Boards with `scoreMode: "SUM"` (see `horizon://docs/leaderboard`) add every accepted score of the period.
 
 ## Server-Owned Player State
 
@@ -338,10 +375,11 @@ curl "https://horizon.pm/api/v1/app/validated-actions/state?userId=USER_ID" \
 ### MCP tools
 
 1. `horizon_signin_anonymous` or `horizon_signin_email`: keep `userId` and `accessToken`.
-2. `horizon_start_run` with `userId`, `sessionToken` (the accessToken) and optionally `leaderboardKey` and the start context: `gameVersion`, `contentVersion`, `simulationVersion`, `replayFormatVersion` (each 1 to 64 printable ASCII characters), `contentDigest` (64 hex) and `initialStateBase64` (sent as `context.initialState`; malformed base64 fails locally with `INITIAL_STATE_INVALID_ENCODING`). Without any of them no `context` is sent.
-3. `horizon_submit_validated` with `userId`, `sessionToken`, the `ticket`, `score` and exactly one of `inputLogHash`, `inputLogBase64` or `inputLog`, plus `earned` (`[{"key": "gold", "amount": 250}]`) when the rules define values. The result also shows the `inputLogHash` that was sent, the `state` with `requested` and `credited`, and `sus` (always present, `false` when an older server omits it). A key listed twice in `earned` fails locally with `DUPLICATE_VALUE_KEY` (no request sent, the ticket stays usable).
-4. `horizon_get_state` with `userId` and `sessionToken` to read the balances at any time.
-5. When the submit result has `evidence.required: true`: `horizon_upload_evidence` with `userId`, `sessionToken`, `runId` and the same log as exactly one of `inputLogBase64` or `inputLog` (the tool base64-encodes it and returns the `inputLogHash` of the uploaded bytes).
+2. On a board with targeting: `horizon_get_validated_targets` with `userId`, `sessionToken` and `leaderboardKey`; pick a target.
+3. `horizon_start_run` with `userId`, `sessionToken` (the accessToken) and optionally `leaderboardKey`, `targetRef` and the start context: `gameVersion`, `contentVersion`, `simulationVersion`, `replayFormatVersion` (each 1 to 64 printable ASCII characters), `contentDigest` (64 hex) and `initialStateBase64` (sent as `context.initialState`; malformed base64 fails locally with `INITIAL_STATE_INVALID_ENCODING`). Without any of them no `context` is sent. The result has `state` and `costs` after the start costs.
+4. `horizon_submit_validated` with `userId`, `sessionToken`, the `ticket`, `score` and exactly one of `inputLogHash`, `inputLogBase64` or `inputLog`, plus `earned` (`[{"key": "gold", "amount": 250}]`) when the rules define values. The result also shows the `inputLogHash` that was sent, the `state` with `requested` and `credited`, and `sus` (always present, `false` when an older server omits it). A key listed twice in `earned` fails locally with `DUPLICATE_VALUE_KEY` (no request sent, the ticket stays usable). `replayed` is `true` when the server returned the stored result of an identical repeat.
+5. `horizon_get_state` with `userId` and `sessionToken` to read the balances at any time.
+6. When the submit result has `evidence.required: true`: `horizon_upload_evidence` with `userId`, `sessionToken`, `runId` and the same log as exactly one of `inputLogBase64` or `inputLog` (the tool base64-encodes it and returns the `inputLogHash` of the uploaded bytes).
 
 Admin tools (need `HORIZON_ACCOUNT_API_KEY`): `horizon_admin_validated_evidence_list` (filters `projectApiKeyId`, `leaderboardKey` (only together with `projectApiKeyId`), `status`, `sus`, `page`, `size`; `sus: true` lists the sus packages, `status: "EXPIRED"` only together with it), `horizon_admin_validated_evidence_quota` (with the `sus` slots), `horizon_admin_validated_evidence_get` (metadata with `seed`, `logHash`, `kind` and `susPackage`), `horizon_admin_validated_evidence_download` (`format: "base64"` returns the log as base64, `format: "hash"` only size and hashes; both compare the server's `X-Input-Log-Hash` with the SHA-256 of the downloaded bytes), `horizon_admin_validated_evidence_export` (writes the package ZIP to `outputPath`, default `<working directory>/<runId>.hzn-va-package.zip`, refuses an existing file unless `overwrite: true`; returns `path`, `bytes`, `sha256`, `integrity`, `integrityOk` and `manifestSha256`) and `horizon_admin_validated_evidence_delete`. Get, download, export and delete take an optional `projectApiKeyId` that must own the record.
 
