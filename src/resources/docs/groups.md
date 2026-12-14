@@ -21,7 +21,8 @@ leave, removal and role changes do not need Inbox space. No notice fanout or pro
 
 ## Tools
 
-Reads: horizon_get_groups, horizon_get_group, horizon_get_group_members, horizon_get_group_pending.
+Reads: horizon_get_groups, horizon_get_group, horizon_get_group_members, horizon_get_group_pending,
+horizon_get_group_of_player (public card of another player's group).
 Metadata: horizon_create_group and horizon_update_group.
 Actions: horizon_join_group, horizon_request_group_join, horizon_invite_group_player,
 horizon_accept_group_invite, horizon_decline_group_invite, horizon_cancel_group_invite,
@@ -70,6 +71,10 @@ are separate from policy. MCP adds no default byte/depth clamp and does not trun
   keyset order, limit1..current memberPageSize, no skip scans. MCP defaults to1 without an extra
   limits fetch so a policy lowered to1 remains usable. Explicit pages can exceed50; the technical
   limit is2147483646 because the server reserves one continuation row. `display` uses the existing public profile shape.
+- `GET /of/{targetUserId}?userId=UUID`: public card of the target player's group, `{group:null}` without one,
+  else `{group:{groupId,name,description,joinMode,memberCount,maxMembers,isMember,hasPendingRequest,action}}`.
+  `action` is `join`, `request` or `none` for the caller. Invite groups show an empty description. With several
+  memberships the oldest counts. No private data, no member list.
 - `GET /{groupId}/pending?userId=UUID`: leader/officer only,
   `{groupId,revision,invitations,joinRequests,serverTime}`. Existing lists remain complete after reductions.
 

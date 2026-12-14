@@ -149,6 +149,7 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_get_groups` | Reads my groups using a matching player session. |
 | `horizon_get_group` | Reads group using a matching player session. |
 | `horizon_get_group_members` | Reads group members using a matching player session. |
+| `horizon_get_group_of_player` | Reads the public group card of another player with the join action open to the caller. |
 | `horizon_get_group_pending` | Reads group pending requests using a matching player session. |
 | `horizon_create_group` | Creates a fresh server-identified group and its leader atomically. |
 | `horizon_update_group` | Replaces the complete group metadata and private JSON object. |

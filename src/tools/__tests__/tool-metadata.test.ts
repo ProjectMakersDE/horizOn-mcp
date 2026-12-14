@@ -56,6 +56,7 @@ const PLAYER_TOOLS = [
   "horizon_discard_item",
   "horizon_get_groups",
   "horizon_get_group",
+  "horizon_get_group_of_player",
   "horizon_get_group_members",
   "horizon_get_group_pending",
   "horizon_create_group",

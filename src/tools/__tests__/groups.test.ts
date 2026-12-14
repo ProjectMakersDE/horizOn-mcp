@@ -139,13 +139,31 @@ describe("groups through actual MCP transport", () => {
     }
     expect(request).toHaveBeenCalledTimes(6);
   });
-  it("discovers all twenty player and six admin tools, destructive actions, docs and engine prompts", async () => {
+  it("reads the public group card of another player without private data", async () => {
+    const card = { group: { groupId, name: "Crew", description: "", joinMode: "invite", memberCount: 4, maxMembers: 20,
+      isMember: false, hasPendingRequest: false, action: "none" } };
+    request.mockImplementationOnce(async () => new Response(JSON.stringify(card)));
+    expect(body(await call("get_group_of_player", { ...session, targetUserId }))).toEqual(card);
+    const [url, options] = calls().at(-1)!;
+    const parsed = new URL(url);
+    expect(parsed.pathname).toBe("/api/v1/app/groups/of/" + targetUserId);
+    expect(Object.fromEntries(parsed.searchParams)).toEqual({ userId });
+    expect(options.method).toBe("GET");
+    expect(options.headers).toMatchObject({ Authorization: "Bearer fixture-player-session" });
+    request.mockImplementationOnce(async () => new Response(JSON.stringify({ group: null })));
+    expect(body(await call("get_group_of_player", { ...session, targetUserId }))).toEqual({ group: null });
+    const invalid = await call("get_group_of_player", { ...session, targetUserId: "not-a-uuid" });
+    expect(invalid.isError).toBe(true);
+    expect(calls()).toHaveLength(2);
+  });
+
+  it("discovers all twenty-one player and six admin tools, destructive actions, docs and engine prompts", async () => {
     const { tools } = await client.listTools();
     for (const [name, action] of actions) {
       expect(tools.find(tool => tool.name === "horizon_" + name)?.annotations)
         .toMatchObject({ readOnlyHint: false, destructiveHint: !["join", "request", "invite"].includes(action), idempotentHint: true });
     }
-    for (const name of ["get_groups", "get_group", "get_group_members", "get_group_pending", "admin_groups_list", "admin_groups_get", "admin_groups_members", "admin_groups_pending", "admin_groups_player_get", "admin_groups_limits"]) {
+    for (const name of ["get_groups", "get_group", "get_group_members", "get_group_pending", "get_group_of_player", "admin_groups_list", "admin_groups_get", "admin_groups_members", "admin_groups_pending", "admin_groups_player_get", "admin_groups_limits"]) {
       expect(tools.find(tool => tool.name === "horizon_" + name)?.annotations).toMatchObject({ readOnlyHint: true });
     }
     expect(tools.find(tool => tool.name === "horizon_create_group")?.annotations).toMatchObject({ idempotentHint: true, destructiveHint: false });

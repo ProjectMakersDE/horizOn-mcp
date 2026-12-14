@@ -46,6 +46,21 @@ export function registerGroupsTools(server: McpServer): void {
       try { return jsonResponse(await client.get(path + route, params, sessionHeaders(sessionToken))); } catch (error) { return errorResponse(error); }
     });
   }
+  server.registerTool("horizon_get_group_of_player", {
+    title: "Get Group Of Player",
+    description: describeTool({ summary: "Reads the public group card of another player: name, join mode, size and the join action open to the caller.",
+      use: "a player taps another player (for example in chat) and the game shows that player's alliance with a join or request button.",
+      avoid: "member lists or private group data (use horizon_get_group_members or horizon_get_group as a member) and the caller's own groups (use horizon_get_groups).",
+      requires: SESSION_REQUIRED, effects: "None (read only).",
+      returns: "{group:null} when the player is in no group, else {group:{groupId,name,description,joinMode,memberCount,maxMembers,isMember,hasPendingRequest,action}}. action is join (open, space left, caller not a member, caller limit not reached), request (request mode) or none (full, already member, invite only or caller limit reached). description is empty for invite groups. With several memberships the oldest counts.",
+      errors }),
+    inputSchema: { ...session, targetUserId: z.string().uuid().describe("Player whose group card is read, for example a chat author") },
+    annotations: READ_ONLY,
+  }, async ({ userId, sessionToken, targetUserId }) => {
+    const client = createApiClientFromEnv(); if (!client) return noApiKeyResponse();
+    try { return jsonResponse(await client.get(path + "/of/" + encodeURIComponent(targetUserId), { userId }, sessionHeaders(sessionToken))); }
+    catch (error) { return errorResponse(error); }
+  });
   for (const create of [true, false]) {
     server.registerTool(create ? "horizon_create_group" : "horizon_update_group", {
       title: create ? "Create Group" : "Update Group", description: describeTool({
