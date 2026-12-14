@@ -30,16 +30,20 @@ const SCOPE =
   "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped key only for its own projectApiKeyId.";
 
 const BOARD_FIELDS =
-  "{id, apiKeyId, key, name, sortOrder (DESC or ASC), isActive, validatedOnly, evidenceTopN, evictionMode (LOWEST or OLDEST), scoreCount, createdAt, updatedAt, period}. " +
+  "{id, apiKeyId, key, name, sortOrder (DESC or ASC), isActive, validatedOnly, scoreMode (BEST or SUM), scoreRewardTiers, evidenceTopN, evictionMode (LOWEST or OLDEST), scoreCount, createdAt, updatedAt, period}. " +
   "period (left out for boards never scheduled) is {type, weekday, monthDay, hour, current {start, end}, previous {start, end, finalAt, standingsFinal}, rewards (current period), previousRewards, nextRewards (configured), tieRule SHARED_RANK}";
 
 const PERIOD_RULES =
-  "period and rewardTiers apply from the next period on; the running period keeps its end and its frozen reward tiers. " +
+  "period, rewardTiers and scoreRewardTiers apply from the next period on; the running period keeps its end and its frozen reward tiers. " +
+  "scoreMode SUM adds every accepted validated score of the period to the player's entry instead of keeping the best one; it needs validatedOnly true. " +
+  "A player who reaches several score tiers gets the highest one; with rewardTiers as well, rank and score rewards are added into one claim. " +
   "Periods reset at a full hour in UTC; equal scores share a rank (1, 1, 3) on boards with a period. Unclaimed rewards expire when the following period ends.";
 
 const PERIOD_ERRORS =
   "400 INVALID_SCHEDULE for a bad period (weekday 1 to 7, monthDay 0 to 28, hour 0 to 23). " +
-  "400 INVALID_REWARDS for bad rewardTiers (ranks 1 to 1,000, at most 20 tiers, no overlapping ranges, 1 to 8 existing Player Value keys per tier, amounts above 0).";
+  "400 INVALID_REWARDS for bad rewardTiers (ranks 1 to 1,000, at most 20 tiers, no overlapping ranges, 1 to 8 existing Player Value keys per tier, amounts above 0) " +
+  "or bad scoreRewardTiers (at most 20 tiers, strictly increasing minScore, 1 to 8 existing Player Value keys per tier, amounts above 0). " +
+  "400 when scoreMode SUM is set on a board that is not validatedOnly.";
 
 const projectApiKeyIdSchema = z
   .string()
@@ -95,6 +99,41 @@ const rewardTiersSchema = z
   .max(20)
   .describe("Rank rewards per previous period: at most 20 tiers with non-overlapping rank ranges; [] removes all rewards");
 const evictionModeSchema = z.enum(["LOWEST", "OLDEST"]);
+
+const scoreModeSchema = z
+  .enum(["BEST", "SUM"])
+  .describe("BEST: the player's best score counts (default). SUM: every accepted validated score of the period is added; needs validatedOnly true");
+
+const MAX_SAFE_SCORE = Number.MAX_SAFE_INTEGER;
+
+const scoreRewardTiersSchema = z
+  .array(
+    z.object({
+      minScore: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_SAFE_SCORE)
+        .describe("Score the player must reach in the ended period for this tier (inclusive), 0 to 2^53-1"),
+      values: z
+        .array(
+          z.object({
+            key: z.string().min(1).describe("Key of an existing Player Value (see horizon_admin_player_values_*)"),
+            amount: z.number().int().positive().describe("Amount credited on claim, above 0"),
+          }),
+        )
+        .min(1)
+        .max(8)
+        .describe("Player Values credited for reaching this tier, 1 to 8"),
+    }),
+  )
+  .max(20)
+  .refine((tiers) => tiers.every((tier, i) => i === 0 || tier.minScore > tiers[i - 1].minScore), {
+    message: "minScore must be strictly increasing from tier to tier",
+  })
+  .describe(
+    "Score rewards per ended period: at most 20 tiers with strictly increasing minScore; each player gets the highest tier reached. [] removes them. Separate from rewardTiers (ranks)",
+  );
 
 function boardPath(boardId: string, projectApiKeyId?: string): string {
   const path = `${BOARDS_PATH}/${encodeURIComponent(boardId)}`;
@@ -178,6 +217,10 @@ export function registerAdminLeaderboardBoardTools(server: McpServer): void {
         rewardTiers: rewardTiersSchema
           .optional()
           .describe("Rank rewards credited per ended period: tiers {from, to, values [{key, amount}]}; leave out for none"),
+        scoreMode: scoreModeSchema.optional().describe("BEST (default) or SUM; SUM needs validatedOnly true"),
+        scoreRewardTiers: scoreRewardTiersSchema
+          .optional()
+          .describe("Score rewards credited per ended period: tiers {minScore, values [{key, amount}]}; leave out for none"),
       },
       annotations: ADDITIVE_WRITE,
     },
@@ -229,7 +272,7 @@ export function registerAdminLeaderboardBoardTools(server: McpServer): void {
       description: describeTool(
         {
           summary: "Changes the settings of one leaderboard board; fields left out stay unchanged. The key cannot be changed.",
-          use: "renaming a board, switching it on or off, changing the sort order, validated only, evidence or eviction settings, or its scoring period and rank rewards.",
+          use: "renaming a board, switching it on or off, changing the sort order, validated only, score mode, evidence or eviction settings, or its scoring period, rank rewards and score rewards.",
           avoid: "removing scores (use horizon_admin_leaderboard_delete) or the board itself (use horizon_admin_leaderboard_boards_delete).",
           requires: SCOPE,
           effects:
@@ -254,6 +297,10 @@ export function registerAdminLeaderboardBoardTools(server: McpServer): void {
         evictionMode: evictionModeSchema.optional().describe("LOWEST or OLDEST"),
         period: periodSchema.optional().describe("New scoring period; leave out to keep it, type CONTINUOUS removes the schedule"),
         rewardTiers: rewardTiersSchema.optional().describe("New rank rewards; leave out to keep them, [] removes all rewards"),
+        scoreMode: scoreModeSchema.optional().describe("New score mode, BEST or SUM; leave out to keep it"),
+        scoreRewardTiers: scoreRewardTiersSchema
+          .optional()
+          .describe("New score rewards; leave out to keep them, [] removes all score rewards"),
       },
       annotations: IDEMPOTENT_WRITE,
     },

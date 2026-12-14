@@ -171,7 +171,11 @@ Returns entries around the user's position (players ranked near them).
 
 ## Scoring Periods And Rewards
 
-A named board can reset on a schedule and pay rank rewards in Player Values for each ended period. Both are set in the Dashboard or with the admin tools `horizon_admin_leaderboard_boards_create` and `horizon_admin_leaderboard_boards_update` (`period`, `rewardTiers`).
+A named board can reset on a schedule and pay rank rewards in Player Values for each ended period. Both are set in the Dashboard or with the admin tools `horizon_admin_leaderboard_boards_create` and `horizon_admin_leaderboard_boards_update` (`period`, `rewardTiers`, `scoreMode`, `scoreRewardTiers`).
+
+### Score mode and score rewards
+
+`scoreMode` is `BEST` (default: the player's best score counts) or `SUM` (every accepted validated score of the period is added). `SUM` needs `validatedOnly: true`. `scoreRewardTiers` pays for reaching a score in the ended period: at most 20 tiers `{minScore, values: [{key, amount}]}` with strictly increasing `minScore` and 1 to 8 values each. A player gets the highest tier reached. With rank `rewardTiers` as well, both rewards are added into one claim. Boards list `scoreMode` and `scoreRewardTiers`.
 
 ### Schedule
 
@@ -201,7 +205,7 @@ The previous period becomes final at its end plus the ticket lifetime of the Val
 
 Both need the player's session (`Authorization: Bearer <accessToken>`).
 
-The status is one of `NONE` (no previous period or no rank in a tier), `PENDING` (not final yet, see `finalAt`), `AVAILABLE` (claim before `claimableUntil`) and `CLAIMED` (`claimedAt`). It also carries `period`, `rank` and `values` when they apply.
+The status is one of `NONE` (no previous period or no rank in a tier), `PENDING` (not final yet, see `finalAt`), `AVAILABLE` (claim before `claimableUntil`) and `CLAIMED` (`claimedAt`). It also carries `period`, `rank` and `values` when they apply, plus `basis` (`RANK`, `SCORE` or `BOTH`) and `scoreTier` (index of the reached score tier, `null` without one).
 
 ```json
 {

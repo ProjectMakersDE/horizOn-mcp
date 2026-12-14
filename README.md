@@ -312,7 +312,7 @@ Admin tools carry the same annotations as the player tools: list, get and statis
 | `horizon_admin_giftcodes_*` | Gift code CRUD + revoke |
 | `horizon_admin_users_*` | User management + statistics (no full-list needed) |
 | `horizon_admin_leaderboard_*` | Leaderboard entries (per board and scoring period) + statistics |
-| `horizon_admin_leaderboard_boards_*` | Leaderboard boards: list, create, get, update (scoring period, rank rewards), delete, reward claims of the previous period |
+| `horizon_admin_leaderboard_boards_*` | Leaderboard boards: list, create, get, update (scoring period, rank rewards, score mode BEST/SUM, score rewards), delete, reward claims of the previous period |
 | `horizon_admin_cloudsave_*` | Cloud save data + statistics |
 | `horizon_admin_crashes_*` | Crash groups, reports, statistics |
 | `horizon_admin_feedback_*` | Read user feedback |

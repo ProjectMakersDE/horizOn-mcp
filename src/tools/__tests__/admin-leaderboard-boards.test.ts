@@ -168,6 +168,51 @@ describe("admin leaderboard board tools over MCP", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it("sends score mode and score reward tiers on create and update", async () => {
+    const scoreRewardTiers = [
+      { minScore: 0, values: [{ key: "coins", amount: 10 }] },
+      { minScore: 500, values: [{ key: "coins", amount: 100 }, { key: "gems", amount: 1 }] },
+    ];
+    await client.callTool({
+      name: "horizon_admin_leaderboard_boards_create",
+      arguments: { projectApiKeyId: PROJECT_KEY, key: "arena", name: "Arena", validatedOnly: true, scoreMode: "SUM", scoreRewardTiers },
+    });
+    expect(JSON.parse(lastCall().options.body as string)).toEqual({
+      apiKeyId: PROJECT_KEY,
+      key: "arena",
+      name: "Arena",
+      sortOrder: "DESC",
+      validatedOnly: true,
+      scoreMode: "SUM",
+      scoreRewardTiers,
+    });
+
+    await client.callTool({
+      name: "horizon_admin_leaderboard_boards_update",
+      arguments: { boardId: BOARD_ID, scoreMode: "BEST", scoreRewardTiers: [] },
+    });
+    expect(JSON.parse(lastCall().options.body as string)).toEqual({ scoreMode: "BEST", scoreRewardTiers: [] });
+  });
+
+  it("rejects a bad score mode or score reward tier before calling the server", async () => {
+    const tier = (minScore: number, amount = 1) => ({ minScore, values: [{ key: "coins", amount }] });
+    for (const args of [
+      { boardId: BOARD_ID, scoreMode: "AVERAGE" },
+      { boardId: BOARD_ID, scoreRewardTiers: [tier(100), tier(100)] },
+      { boardId: BOARD_ID, scoreRewardTiers: [tier(200), tier(100)] },
+      { boardId: BOARD_ID, scoreRewardTiers: [tier(-1)] },
+      { boardId: BOARD_ID, scoreRewardTiers: [tier(1.5)] },
+      { boardId: BOARD_ID, scoreRewardTiers: [tier(Number.MAX_SAFE_INTEGER + 1)] },
+      { boardId: BOARD_ID, scoreRewardTiers: [tier(1, 0)] },
+      { boardId: BOARD_ID, scoreRewardTiers: [{ minScore: 1, values: [] }] },
+      { boardId: BOARD_ID, scoreRewardTiers: Array.from({ length: 21 }, (_, i) => tier(i)) },
+    ]) {
+      const result = (await client.callTool({ name: "horizon_admin_leaderboard_boards_update", arguments: args })) as TextResult;
+      expect(result.isError, JSON.stringify(args)).toBe(true);
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("lists the reward claims of the previous period", async () => {
     await client.callTool({
       name: "horizon_admin_leaderboard_boards_rewards_list",
