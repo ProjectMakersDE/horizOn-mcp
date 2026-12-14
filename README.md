@@ -52,7 +52,7 @@ Documentation resources are served directly from the MCP server. No API key requ
 | `horizon://docs/statistics` | Atomic session counters, safe integer batches, explicit original IDs and cache/UTC recovery. SDK and admin examples |
 | `horizon://docs/player-values` | Atomic balances and offers, stable operation IDs, all three SDKs, safe retries and support corrections |
 | `horizon://overview` | What is horizOn, core concepts (Account vs User), features, tier system, API structure, and SDKs |
-| `horizon://docs/auth` | Guest, email, Google and Apple login, 30-day refresh sessions, and logout |
+| `horizon://docs/auth` | Guest, email, Google, Apple and Steam login, provider linking, 30-day refresh sessions, and logout |
 | `horizon://docs/dashboard` | Dashboard workflows, Project and Account Key permissions, SDK settings and cosmetics |
 | `horizon://docs/limits` | Plan quotas and rate-limit behavior |
 | `horizon://docs/self-hosting` | simpleServer compatibility, setup and project content migration |
@@ -96,9 +96,11 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_signup_email` | Create a new user account with email and password |
 | `horizon_signin_email` | Sign in with email and password |
 | `horizon_signin_anonymous` | Sign in with an anonymous token |
-| `horizon_link_email` | Convert a signed-in guest into an email account, same user ID |
-| `horizon_link_google` | Convert a signed-in guest into a Google account, same user ID |
-| `horizon_link_apple` | Convert a signed-in guest into an Apple account, same user ID |
+| `horizon_signin_steam` | Sign in with a Steam web API ticket copied from a running game, optionally creating the player (`createIfMissing`). MCP cannot create tickets |
+| `horizon_link_email` | Add email to a signed-in player, same user ID. A guest becomes an email account, other players gain email |
+| `horizon_link_google` | Add Google to a signed-in player, same user ID. A guest becomes a Google account, other players gain Google |
+| `horizon_link_apple` | Add Apple to a signed-in player, same user ID. A guest becomes an Apple account, other players gain Apple |
+| `horizon_link_steam` | Add Steam to a signed-in player with a ticket from a running game, same user ID |
 | `horizon_check_auth` | Check whether a user session is still valid |
 | `horizon_list_leaderboards` | List available leaderboard boards for multi-board calls |
 | `horizon_submit_score` | Submit a score to the leaderboard (403 `VALIDATED_SUBMIT_REQUIRED` on validated only boards) |
@@ -135,6 +137,7 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_unlock_achievement` | Unlocks one configured manual achievement once for the authenticated player. |
 | `horizon_deliver_achievement_rewards` | Reads compatibility reward status for up to eight original achievement keys. |
 | `horizon_get_friends` | Reads friends, incoming/outgoing requests, blocks and current limits. |
+| `horizon_match_steam_friends` | Matches Steam IDs against horizOn players and, with auto friends on, befriends them. One call per 600 seconds. MCP cannot read the Steam friends list |
 | `horizon_find_player` | Finds one public player by exact UUID or canonical H- friend code in this project. |
 | `horizon_send_friend_request` | Sends Friend Request using the reviewed player revision. |
 | `horizon_accept_friend_request` | Accepts Friend Request using the reviewed player revision. |
@@ -248,7 +251,7 @@ Feature availability follows the selected backend and project configuration. Rea
 
 ## Admin Tools (v1.2+)
 
-With an **Account Key** (creatable in your horizOn Dashboard -> API Keys -> Create -> **Account Key**), the MCP server exposes additional tools that let Claude manage your dashboard -- projects, remote config, news, email templates, gift codes, users, leaderboards, cloud-save data, crash reports, feedback, user logs, SMTP, and Validated Actions (rules, runs, player values and the evidence review).
+With an **Account Key** (creatable in your horizOn Dashboard -> API Keys -> Create -> **Account Key**), the MCP server exposes additional tools that let Claude manage your dashboard -- projects, remote config, news, email templates, gift codes, users, leaderboards, cloud-save data, crash reports, feedback, user logs, SMTP, Steam and Apple sign in configuration, and Validated Actions (rules, runs, player values and the evidence review).
 
 ### How to get your Account Key
 
@@ -285,7 +288,7 @@ Both can be set together or individually. Admin tools only register when the acc
 
 Account Keys inherit your account's tier (FREE/BASIC/PLUS/PRO/ENTERPRISE) -- they grant no extra privileges. A key can be full-account, limited to a single Project API Key, limited to selected feature groups, or both. Platform-admin-only endpoints (Blog, Banner, System-Config) are automatically unreachable. A handful of ultra-sensitive endpoints (account deletion, credentials change, key management itself, subscription cancel) require a dashboard session and cannot be called via an Account Key.
 
-When a key is project-scoped, the backend enforces that scope on direct HTTP calls too. Account-wide endpoints or ID-only endpoints that cannot prove project context are rejected for project-scoped keys.
+When a key is project-scoped, the backend enforces that scope on direct HTTP calls too. Account-wide endpoints and Project API key management are rejected for project-scoped keys. ID-only endpoints answer 404 for a record of another project.
 
 ### Tool Groups
 
@@ -301,6 +304,8 @@ Admin tools carry the same annotations as the player tools: list, get and statis
 | `horizon_admin_localization_*` | Manage scoped localization entries |
 | `horizon_admin_player_values_*` | Read/replace catalogue with If-Match, inspect minimal guards and correct balances with an original note/hash |
 | `horizon_admin_projects_*` | Project API key management (create/update/regenerate/revoke/delete) |
+| `horizon_admin_steam_config_*` | Steam Integration configuration per Project API key: get, set (App ID, write only publisher Web API key, switches), test at Valve, delete (disable and remove the key) |
+| `horizon_admin_apple_config_*` | Sign in with Apple configuration per Project API key: get, set (full replace), test (formats, optional sample token audience), delete |
 | `horizon_admin_remoteconfig_*` | Remote config CRUD |
 | `horizon_admin_news_*` | Multilingual news (titles/messages as `{lang: content}`) |
 | `horizon_admin_emailtemplates_*` | Multilingual email templates with variables |
@@ -322,7 +327,7 @@ horizOn is a multi-tenant Backend-as-a-Service platform built for game and app d
 
 Core features:
 
-- Authentication (Anonymous, Email, Google, Apple)
+- Authentication (Anonymous, Email, Google, Apple, Steam)
 - Leaderboards
 - Cloud Save
 - Remote Config
@@ -402,6 +407,7 @@ tool only reads legacy status. Four `horizon_admin_achievements_*` tools manage
 the versioned catalog and inspect owned players with ACHIEVEMENTS scope. Read
 `horizon://docs/achievements` for hidden-definition caching, original-key replay and verified cold
 settlement of legacy originals. New unlocks create no personal Inbox reward/history copy.
+Definitions show `steamApiName` for Steam games and the admin catalog accepts it. Unlock and statistics results add `newlyUnlockedSteamApiNames` next to the plain `newlyUnlocked` key list.
 Engine prompts accept `feature=achievements`.
 
 ### Friends
@@ -410,6 +416,7 @@ Engine prompts accept `feature=achievements`.
 revisions and pending request IDs. Two read-only `horizon_admin_friends_*` tools inspect owned state
 and current limits. Read `horizon://docs/friends`; both engine prompts accept `feature=friends`.
 After an uncertain response, read and reconcile the snapshot before any new player-confirmed action.
+`horizon_match_steam_friends` matches Steam IDs from a running game against project players (one call per interval, `RATE_LIMITED` names `retryAfterSeconds`).
 
 ### Groups
 

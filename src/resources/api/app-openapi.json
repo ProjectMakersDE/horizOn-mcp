@@ -159,7 +159,13 @@
               "INVALID_TOKEN",
               "INVALID_APPLE_TOKEN",
               "APPLE_EMAIL_CONFLICT",
-              "APPLE_NOT_CONFIGURED"
+              "APPLE_NOT_CONFIGURED",
+              "INVALID_STEAM_TICKET",
+              "STEAM_NOT_CONFIGURED",
+              "STEAM_NOT_OWNED",
+              "STEAM_UNAVAILABLE",
+              "PROVIDER_ALREADY_SET",
+              "PROVIDER_ALREADY_LINKED"
             ],
             "type": "string"
           },
@@ -1288,12 +1294,19 @@
             "minLength": 0,
             "type": "string"
           },
+          "steamTicket": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[0-9A-Fa-f]+$",
+            "type": "string"
+          },
           "type": {
             "enum": [
               "ANONYMOUS",
               "EMAIL",
               "GOOGLE",
-              "APPLE"
+              "APPLE",
+              "STEAM"
             ],
             "type": "string"
           },
@@ -1327,7 +1340,13 @@
               "INVALID_TOKEN",
               "INVALID_APPLE_TOKEN",
               "APPLE_EMAIL_CONFLICT",
-              "APPLE_NOT_CONFIGURED"
+              "APPLE_NOT_CONFIGURED",
+              "INVALID_STEAM_TICKET",
+              "STEAM_NOT_CONFIGURED",
+              "STEAM_NOT_OWNED",
+              "STEAM_UNAVAILABLE",
+              "PROVIDER_ALREADY_SET",
+              "PROVIDER_ALREADY_LINKED"
             ],
             "type": "string"
           },
@@ -1347,6 +1366,9 @@
             "type": "boolean"
           },
           "message": {
+            "type": "string"
+          },
+          "steamId": {
             "type": "string"
           },
           "userId": {
@@ -1854,6 +1876,17 @@
         ],
         "type": "object"
       },
+      "RecoveryTokenResponse": {
+        "properties": {
+          "anonymousToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "anonymousToken"
+        ],
+        "type": "object"
+      },
       "RedeemGiftCodeRequest": {
         "properties": {
           "campaignId": {
@@ -2307,6 +2340,14 @@
             "minLength": 0,
             "type": "string"
           },
+          "createIfMissing": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
           "email": {
             "format": "email",
             "maxLength": 40,
@@ -2331,18 +2372,30 @@
             "minLength": 0,
             "type": "string"
           },
+          "rotateAnonymousToken": {
+            "type": "boolean"
+          },
+          "steamTicket": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[0-9A-Fa-f]+$",
+            "type": "string"
+          },
           "type": {
             "enum": [
               "EMAIL",
               "ANONYMOUS",
               "GOOGLE",
-              "APPLE"
+              "APPLE",
+              "STEAM"
             ],
             "type": "string"
           }
         },
         "required": [
+          "createIfMissing",
           "includeRefreshToken",
+          "rotateAnonymousToken",
           "type"
         ],
         "type": "object"
@@ -2354,6 +2407,9 @@
           },
           "accessTokenExpiresAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "anonymousToken": {
             "type": "string"
           },
           "appleUserId": {
@@ -2372,9 +2428,18 @@
               "INVALID_TOKEN",
               "INVALID_APPLE_TOKEN",
               "APPLE_EMAIL_CONFLICT",
-              "APPLE_NOT_CONFIGURED"
+              "APPLE_NOT_CONFIGURED",
+              "INVALID_STEAM_TICKET",
+              "STEAM_NOT_CONFIGURED",
+              "STEAM_NOT_OWNED",
+              "STEAM_UNAVAILABLE",
+              "PROVIDER_ALREADY_SET",
+              "PROVIDER_ALREADY_LINKED"
             ],
             "type": "string"
+          },
+          "created": {
+            "type": "boolean"
           },
           "email": {
             "type": "string"
@@ -2395,6 +2460,9 @@
           "role": {
             "format": "int32",
             "type": "integer"
+          },
+          "steamId": {
+            "type": "string"
           },
           "userId": {
             "format": "uuid",
@@ -2444,6 +2512,11 @@
             "minLength": 0,
             "type": "string"
           },
+          "displayName": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
           "email": {
             "format": "email",
             "maxLength": 40,
@@ -2476,12 +2549,19 @@
           "signInIfExists": {
             "type": "boolean"
           },
+          "steamTicket": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "pattern": "^[0-9A-Fa-f]+$",
+            "type": "string"
+          },
           "type": {
             "enum": [
               "ANONYMOUS",
               "EMAIL",
               "GOOGLE",
-              "APPLE"
+              "APPLE",
+              "STEAM"
             ],
             "type": "string"
           },
@@ -2526,9 +2606,18 @@
               "INVALID_TOKEN",
               "INVALID_APPLE_TOKEN",
               "APPLE_EMAIL_CONFLICT",
-              "APPLE_NOT_CONFIGURED"
+              "APPLE_NOT_CONFIGURED",
+              "INVALID_STEAM_TICKET",
+              "STEAM_NOT_CONFIGURED",
+              "STEAM_NOT_OWNED",
+              "STEAM_UNAVAILABLE",
+              "PROVIDER_ALREADY_SET",
+              "PROVIDER_ALREADY_LINKED"
             ],
             "type": "string"
+          },
+          "created": {
+            "type": "boolean"
           },
           "createdAt": {
             "format": "date-time",
@@ -2557,6 +2646,9 @@
           },
           "refreshTokenExpiresAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "steamId": {
             "type": "string"
           },
           "userId": {
@@ -2673,6 +2765,25 @@
         "required": [
           "key",
           "value"
+        ],
+        "type": "object"
+      },
+      "SteamFriendsMatchRequest": {
+        "properties": {
+          "steamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "steamIds",
+          "userId"
         ],
         "type": "object"
       },
@@ -7686,6 +7797,38 @@
         ]
       }
     },
+    "/api/v1/app/steam/friends/match": {
+      "post": {
+        "description": "Takes up to STEAM_FRIENDS_MATCH_MAX_IDS Steam IDs from the player's Steam friend list and returns the players of this API key among them with display and friendship state (FRIEND, REQUEST_SENT, INCOMING, LIMIT_REACHED, BLOCKED_OR_UNAVAILABLE, NONE). With auto friends on the API key it sends silent friend requests and accepts requests both sides confirmed. Bearer session of userId required. The caller must have Steam linked (STEAM_NOT_LINKED 400). One call per STEAM_FRIENDS_MATCH_INTERVAL_SECONDS, else RATE_LIMITED 429 with retryAfterSeconds.",
+        "operationId": "match",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SteamFriendsMatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Match Steam friends",
+        "tags": [
+          "Steam Integration"
+        ]
+      }
+    },
     "/api/v1/app/user-feedback/submit": {
       "post": {
         "description": "\nSubmit feedback from an end-user. Returns a simple \"ok\" response on success or an error status code on failure.\n\n**Requirements:**\n- Valid API key in the X-API-Key header\n- Feedback title (1-100 characters)\n- Feedback message (1-2048 characters)\n- User ID who is submitting the feedback\n\n**Validation:**\n- User exists and belongs to the API key\n- Account has not exceeded feedback limit\n- Title and message meet length requirements\n\n**Rate Limiting:**\nRate limiting is applied based on the account's role. Each feedback submission request counts toward the account's rate limit pool (shared with other operations like user login).\n\n**Example Request:**\n```json\n{\n  \"title\": \"Bug Report: Login Issue\",\n  \"message\": \"I cannot login with my email address. The app shows an error.\",\n  \"userId\": \"123e4567-e89b-12d3-a456-426614174000\"\n}\n```\n\n**Success Response (200):**\n```json\n\"ok\"\n```\n\n**Error Responses:**\n- 400: Invalid request data (validation errors)\n- 401: Invalid or missing API key\n- 403: Feedback limit exceeded or user does not belong to API key\n- 429: Rate limit exceeded (includes Retry-After header)\n        ",
@@ -7984,7 +8127,7 @@
     },
     "/api/v1/app/user-management/link": {
       "post": {
-        "description": "\nTurns the signed-in guest into an EMAIL, GOOGLE or APPLE account. The user ID, scores,\ncloud saves and all other player data stay because the same user is updated. The guest\ntoken stops working afterwards, the current session keeps working.\n\nEMAIL needs `email` and `password` and sends a verification email. GOOGLE needs\n`googleAuthorizationCode` and `googleRedirectUri`. APPLE needs `appleIdentityToken`.\n\nReturns 409 when the email or provider account is already registered for this project,\nor when the account is not a guest.\n        ",
+        "description": "\nTurns the signed-in guest into an EMAIL, GOOGLE, APPLE or STEAM account, or adds a sign-in\nmethod the signed-in non guest player does not have yet (TASK-1193). The user ID, scores,\ncloud saves and all other player data stay because the same user is updated. A guest token\nstops working afterwards, the current session keeps working. Only the player calls this\nwith their own session.\n\nEMAIL needs `email` and `password` and sends a verification email. A non guest stays\nsigned in through its other methods, email sign-in waits for the verification link.\nGOOGLE needs `googleAuthorizationCode` and `googleRedirectUri`. APPLE needs\n`appleIdentityToken`. STEAM needs `steamTicket` from GetAuthTicketForWebApi(\"horizon\").\n\nReturns 409 PROVIDER_ALREADY_SET when the player has this method, 409\nPROVIDER_ALREADY_LINKED when it belongs to another player. A guest linking EMAIL, GOOGLE\nor APPLE to a taken account keeps the earlier 409 with an `error` body. STEAM answers 401\nINVALID_STEAM_TICKET, 400 STEAM_NOT_CONFIGURED, 403 STEAM_NOT_OWNED or 503\nSTEAM_UNAVAILABLE.\n        ",
         "operationId": "linkAccount",
         "requestBody": {
           "content": {
@@ -8005,7 +8148,7 @@
                 }
               }
             },
-            "description": "Guest linked"
+            "description": "Guest linked or method added"
           },
           "400": {
             "content": {
@@ -8015,7 +8158,7 @@
                 }
               }
             },
-            "description": "Invalid request data, password or provider token"
+            "description": "Invalid request data, password or provider token, or STEAM_NOT_CONFIGURED"
           },
           "401": {
             "content": {
@@ -8025,7 +8168,17 @@
                 }
               }
             },
-            "description": "Invalid or expired session"
+            "description": "Invalid or expired session, or INVALID_STEAM_TICKET"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkAccountResponse"
+                }
+              }
+            },
+            "description": "STEAM_NOT_OWNED, or player deactivated or deleted"
           },
           "409": {
             "content": {
@@ -8035,7 +8188,7 @@
                 }
               }
             },
-            "description": "Email or account already registered, or account is not a guest"
+            "description": "PROVIDER_ALREADY_SET, PROVIDER_ALREADY_LINKED, or email or account already registered"
           },
           "429": {
             "content": {
@@ -8046,9 +8199,81 @@
               }
             },
             "description": "Rate limit exceeded"
+          },
+          "503": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkAccountResponse"
+                }
+              }
+            },
+            "description": "STEAM_UNAVAILABLE"
           }
         },
-        "summary": "Link Account - Switch the signed-in guest to email, Google or Apple",
+        "summary": "Link Account - Switch a guest or add a sign-in method to the player",
+        "tags": [
+          "User Management"
+        ]
+      }
+    },
+    "/api/v1/app/user-management/recovery-token/regenerate": {
+      "post": {
+        "description": "\nIssues a new recovery token (`anonymousToken`) for the signed-in guest and invalidates the\nold one at once, without a grace period. Use it when a recovery code may have leaked.\nRequires the player's session in the Authorization header (Bearer) and the project's X-API-Key.\nReturns 404 when the session is invalid or belongs to no guest of this project.\n        ",
+        "operationId": "regenerateRecoveryToken",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "New recovery token issued"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "Missing Authorization header"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "Invalid session, or the session belongs to no guest of this project"
+          },
+          "429": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryTokenResponse"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Regenerate the recovery token of a guest",
         "tags": [
           "User Management"
         ]
@@ -8149,7 +8374,7 @@
     },
     "/api/v1/app/user-management/signin": {
       "post": {
-        "description": "\nAuthenticates an existing user with their credentials and returns authentication tokens.\n\nThis endpoint validates user credentials and returns different status codes based on the authentication result:\n- Successful authentication returns user details and auth tokens\n- Invalid credentials or missing user returns appropriate error status\n- Unverified or deactivated accounts are rejected\n\nThe request must include a valid API key in the X-API-Key header.\nRate limiting is applied based on the account making the request to prevent brute force attacks.\n        ",
+        "description": "\nAuthenticates an existing user with their credentials and returns authentication tokens.\n\nThis endpoint validates user credentials and returns different status codes based on the authentication result:\n- Successful authentication returns user details and auth tokens\n- Invalid credentials or missing user returns appropriate error status\n- Unverified or deactivated accounts are rejected\n\nThe request must include a valid API key in the X-API-Key header.\nEmail addresses are matched case-insensitively.\nRate limits (429 with Retry-After): per account, EMAIL sign-ins per IP and per address, and\na lock of 30 seconds doubling up to 15 minutes after repeated wrong passwords for one address.\nANONYMOUS: send `rotateAnonymousToken: true` to receive a new `anonymousToken` in the response,\nthe presented one keeps working for one hour.\nSTEAM: send `steamTicket` from GetAuthTicketForWebApi(\"horizon\"), a fresh one per call. With\n`createIfMissing: true` a new Steam ID gets a player in the same call (`created: true`).\nErrors: 401 INVALID_STEAM_TICKET, 400 STEAM_NOT_CONFIGURED, 403 STEAM_NOT_OWNED,\n503 STEAM_UNAVAILABLE (nothing is created), 404 USER_NOT_FOUND without createIfMissing.\n        ",
         "operationId": "signIn",
         "requestBody": {
           "content": {
@@ -8200,7 +8425,7 @@
                 }
               }
             },
-            "description": "User not verified or account deactivated"
+            "description": "USER_NOT_VERIFIED: the password was correct but the email is not verified yet. Intentional and no enumeration oracle, a wrong password or unknown address always answers 401 INVALID_CREDENTIALS (TASK-1178)"
           },
           "404": {
             "content": {
@@ -8263,7 +8488,7 @@
     },
     "/api/v1/app/user-management/signup": {
       "post": {
-        "description": "\nCreates a new user account in the system. This endpoint supports multiple authentication methods:\n- ANONYMOUS: Creates an anonymous user account\n- EMAIL: Creates an email-based account with password\n- GOOGLE: Creates an account using Google OAuth authentication\n\nThe request must include a valid API key in the X-API-Key header. \nRate limiting is applied based on the account making the request.\n\nUpon successful registration, the user will receive a sign-up response with user details and authentication tokens.\n        ",
+        "description": "\nCreates a new user account in the system. This endpoint supports multiple authentication methods:\n- ANONYMOUS: Creates an anonymous user account\n- EMAIL: Creates an email-based account with password\n- GOOGLE: Creates an account using Google OAuth authentication\n- STEAM: Creates an account for a Steam ID verified by Valve from `steamTicket`\n  (GetAuthTicketForWebApi(\"horizon\")), signs it in and answers 409 when it exists. Errors:\n  401 INVALID_STEAM_TICKET, 400 STEAM_NOT_CONFIGURED, 403 STEAM_NOT_OWNED, 503 STEAM_UNAVAILABLE\n\nThe request must include a valid API key in the X-API-Key header. \nRate limiting is applied based on the account making the request.\n\nUpon successful registration, the user will receive a sign-up response with user details and authentication tokens.\n        ",
         "operationId": "signUp",
         "requestBody": {
           "content": {
@@ -8824,6 +9049,10 @@
     {
       "description": "Retrieve remote configuration values from your application",
       "name": "Remote Config"
+    },
+    {
+      "description": "Steam friend matching for players signed in with Steam",
+      "name": "Steam Integration"
     },
     {
       "description": "Submit feedback from your application. Returns simple 'ok' or error responses.",

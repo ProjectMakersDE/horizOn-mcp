@@ -27,7 +27,7 @@ const SCOPE_LIST =
   "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped key must pass its own projectApiKeyId.";
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the LEADERBOARD feature group; project-scoped keys are denied (403) for this call.";
+  "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const ENTRY_FIELDS =
   "id, leaderboardId, leaderboardKey, leaderboardName, apiKeyId, userId, username, score, submittedAt (same as updatedAt), createdAt, updatedAt, " +

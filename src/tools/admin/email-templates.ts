@@ -11,6 +11,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
+import { emailAddress } from "../tool-helpers.js";
 import {
   getAdminClient,
   noAdminClientResponse,
@@ -40,7 +41,7 @@ const PLAN_NOTE =
   "Email templates are not available on the FREE plan (403 Feature Not Available): upgrade the account plan.";
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the EMAIL_TEMPLATES feature group; project-scoped keys are denied (403) for this ID-based call.";
+  "an Account Key with full-account access or the EMAIL_TEMPLATES feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 export function registerAdminEmailTemplatesTools(server: McpServer): void {
   server.registerTool(
@@ -169,9 +170,7 @@ export function registerAdminEmailTemplatesTools(server: McpServer): void {
             "Names of the {{placeholders}} used in subject and body, e.g. ['userName','code'] (each max 50 characters; the maximum count depends on the plan). " +
               "Every declared variable must be supplied when sending or previewing. Default: empty list",
           ),
-        fromEmail: z
-          .string()
-          .email()
+        fromEmail: emailAddress
           .optional()
           .describe("Sender address for this template, overriding the SMTP fromEmail (horizon_admin_smtp_get). Omit to use the SMTP default"),
         fromName: z
@@ -262,7 +261,7 @@ export function registerAdminEmailTemplatesTools(server: McpServer): void {
           .array(z.string())
           .optional()
           .describe("New list of declared {{placeholder}} names; replaces the stored list. System templates must keep their required variables. Omit to keep"),
-        fromEmail: z.string().email().optional().describe("New sender address override for this template. Omit to keep"),
+        fromEmail: emailAddress.optional().describe("New sender address override for this template. Omit to keep"),
         fromName: z.string().optional().describe("New sender display name override for this template. Omit to keep"),
       },
       annotations: DESTRUCTIVE_WRITE,

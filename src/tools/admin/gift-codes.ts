@@ -32,7 +32,7 @@ const valuesSchema = z.array(z.object({
   "Reward keys must be unique").describe("Up to eight positive safe-integer rewards for configured Player Values keys; separate from giftData");
 
 const SCOPE_ACCOUNT =
-  "an Account Key with full-account access or the GIFT_CODES feature group; project-scoped keys are denied (403) because this call is account-wide or ID-based.";
+  "an Account Key with full-account access or the GIFT_CODES feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const NOT_FOUND =
   "404 Gift code not found for an unknown id or one of another account: list the ids with horizon_admin_giftcodes_list.";

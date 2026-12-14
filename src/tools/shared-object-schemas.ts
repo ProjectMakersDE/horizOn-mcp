@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { INT32_MAX, SHARED_OBJECT_BYTES } from "./feature-bounds.js";
 
-export const sharedKey = z.string().min(1).max(64).regex(/^[a-z][a-z0-9_]*$(?![\s\S])/).describe("Permanent collection or configured field key, lowercase ASCII");
+export const sharedKey = z.string().min(1).max(64).regex(/^[a-z][a-z0-9_]*$/).describe("Permanent collection or configured field key, lowercase ASCII");
 export const sharedInteger = z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
 export const sharedRevision = sharedInteger.min(0).describe("Original reviewed revision; never substitute a newer revision after an uncertain write");
 export const sharedText = (bytes: number) => z.string().max(bytes).refine(value => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value)
@@ -22,7 +22,7 @@ export const sharedDefinition = z.object({
 const scalar = z.union([sharedInteger, sharedText(96)]);
 export const sharedQuery = z.object({
   ownerId: z.string().uuid().optional(), groupId: z.string().uuid().optional(), mode: z.enum(["list", "owner", "field", "rectangle", "random"]),
-  limit: z.number().int().min(1).max(50).optional(), cursor: z.string().min(1).max(2048).regex(/^[A-Za-z0-9_-]+$(?![\s\S])/).optional(),
+  limit: z.number().int().min(1).max(50).optional(), cursor: z.string().min(1).max(2048).regex(/^[A-Za-z0-9_-]+$/).optional(),
   field: sharedKey.optional(), equal: scalar.optional(), min: scalar.optional(), max: scalar.optional(),
   minX: sharedInteger.optional(), maxX: sharedInteger.optional(), minY: sharedInteger.optional(), maxY: sharedInteger.optional(),
 }).strict().refine(value => {

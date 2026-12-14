@@ -9,7 +9,7 @@
  * The server maps the prefix to the account-key feature group REMOTE_CONFIG.
  * Project-scoped Account Keys reach the calls that name their Project API key
  * (list with projectApiKeyId, create, delete by key, limits); ID-only calls
- * (delete by id, bulk delete) are denied for them.
+ * (delete by id, bulk delete) work for their own project since TASK-1181.
  *
  * All tools require HORIZON_ACCOUNT_API_KEY.
  */
@@ -31,7 +31,7 @@ const SCOPE_WITH_PROJECT =
   "an Account Key with full-account access or the REMOTE_CONFIG feature group; a project-scoped Account Key only for its own projectApiKeyId.";
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the REMOTE_CONFIG feature group; project-scoped Account Keys are denied (403) for ID-based calls.";
+  "an Account Key with full-account access or the REMOTE_CONFIG feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const ENTRY_FIELDS =
   "id, accountId, apiKeyId, apiKeyName, configKey, configValue, totalLength (key plus value characters), isActive, createdAt, updatedAt";

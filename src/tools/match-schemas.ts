@@ -11,7 +11,7 @@ export const matchBytes = (max: number) => z.string().max(Math.ceil(max / 3) * 4
 export const matchIds = (max: number) => z.array(z.string().uuid()).max(max).refine(ids => new Set(ids).size === ids.length, "Unique UUIDs");
 export const matchPage = { limit: z.number().int().min(1).max(50).optional().describe("One explicit page of at most fifty summaries"),
   cursor: z.string().min(1).max(256).refine(value => Buffer.from(value, "base64").toString("base64") === value, "Original canonical Base64 cursor").optional().describe("Previous consumed-only cursor; an empty page can have a continuation") };
-export const matchConfig = z.string().regex(/^[a-z0-9_-]{1,64}$(?![\s\S])/).nullable().describe("Existing leaderboard key, or null to disable future ranked matches");
+export const matchConfig = z.string().regex(/^[a-z0-9_-]{1,64}$/).nullable().describe("Existing leaderboard key, or null to disable future ranked matches");
 export const matchCreate = z.object({ name: sharedText(120).refine(v => v.trim().length > 0, "Nonblank name"), capacity: z.number().int().min(2).max(8),
   visibility: z.enum(["open", "private"]), strength: sharedInteger, turnSeconds: z.number().int().min(60).max(604800),
   timeoutPolicy: z.enum(["skip", "forfeit"]), ranked: z.boolean(), dataBase64: matchBytes(MATCH_STATE_BYTES), inviteeIds: matchIds(7),

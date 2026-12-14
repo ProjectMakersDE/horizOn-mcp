@@ -12,6 +12,7 @@ credentials for the game.
 | Email | `EMAIL` | Email/password, with email verification and password reset |
 | Google | `GOOGLE` | Fresh authorization code and the exact OAuth redirect URI |
 | Apple | `APPLE` | Apple identity-token JWT with a configured project audience |
+| Steam | `STEAM` | Hex Steam web API ticket from a running game, validated at Valve (Steam must be enabled for the API key) |
 
 Create accounts, send emails, change names/passwords and revoke sessions only
 after the player's corresponding choice. Do not create replacement guest accounts
@@ -28,7 +29,7 @@ Paths below are relative to `/api/v1/app/user-management`.
 
 | Request field | Signup | Signin | Constraint |
 |---------------|--------|--------|------------|
-| `type` | Required | Required | `ANONYMOUS`, `EMAIL`, `GOOGLE`, `APPLE` |
+| `type` | Required | Required | `ANONYMOUS`, `EMAIL`, `GOOGLE`, `APPLE`, `STEAM` |
 | `username` | Display name for anonymous/email | Omit | Max 30 characters at signup |
 | `email` | Required for email | Required for email | Valid address, max 40 characters |
 | `password` | Required for email | Required for email | Signup 8-128 characters, common passwords rejected; signin max 128 |
@@ -37,6 +38,9 @@ Paths below are relative to `/api/v1/app/user-management`.
 | `googleRedirectUri` | Required for Google | Required for Google | Exact original redirect URI, max 500; empty string for configured native flows |
 | `appleIdentityToken` | Required for Apple | Required for Apple | Identity JWT, max 4096 characters |
 | `appleFirstName`, `appleLastName` | Optional Apple first-consent profile | Omit | Max 50 characters each |
+| `steamTicket` | Required for Steam | Required for Steam | Hex string (`0-9A-Fa-f`), 1 to 4096 characters, from `GetAuthTicketForWebApi("horizon")` |
+| `createIfMissing` | Omit (signup always creates) | Optional, Steam only | Wire default `false`, `true` creates an unknown Steam player. The engine SDKs send `true` |
+| `displayName` | Optional Steam name | Optional Steam name | Used as `name` only when the player is created, 1 to 50 characters like `change-name` |
 | `preferredLanguage` | Optional email-link language | Omit | Max 35 characters; otherwise `Accept-Language` |
 | `includeRefreshToken` | Optional explicit opt-in | Optional explicit opt-in | Default `false`; see long sessions below |
 | `signInIfExists` | Optional, **Google only** | Omit | Default `false`; one-click Google signup/signin |
@@ -98,7 +102,12 @@ Enable Apple Sign-In for this project's API key in the dashboard, with the
 matching Apple Team ID, Services ID for browser flows and/or Bundle ID for native
 flows. The JWT audience must match a configured Services ID or Bundle ID. The
 app obtains the identity token through Apple's native consent UI or an implemented
-browser callback. MCP does not configure Apple, open its UI or harvest redirects.
+browser callback. MCP does not open Apple's UI or harvest redirects.
+
+With an Account Key (full access, `PROJECTS`, or scoped to this project) the admin
+tools `horizon_admin_apple_config_get`, `_set`, `_test` and `_delete` read, replace,
+check and clear the same configuration. `_set` replaces all three ids: pass every id
+to keep. `_test` checks formats and, with `sampleIdentityToken`, the token's audience.
 
 Call `horizon_signin_apple({appleIdentityToken, includeRefreshToken?})`. Only a
 404 with `authStatus: "USER_NOT_FOUND"` permits the player-approved signup
@@ -115,12 +124,44 @@ does not authorize account linking. `appleUserId` and `isPrivateRelayEmail` are
 provider response fields. A relay email must not be treated as the player's
 ordinary email for account matching.
 
+### Steam: tickets, test use and statuses
+
+Enable Steam for this project's API key in the dashboard (App ID and the studio's
+publisher Web API key), or with an Account Key (full access, `PROJECTS`, or scoped to
+this project) through `horizon_admin_steam_config_set`. `horizon_admin_steam_config_get`
+reads the config, `horizon_admin_steam_config_test` asks Valve whether the stored key
+and App ID match, `horizon_admin_steam_config_delete` disables Steam and removes the
+key. The publisher key is write only: no tool returns it, only `publisherKeySet` and
+the last four characters in `publisherKeyHint`. The game requests a ticket with `GetAuthTicketForWebApi`
+and the identity `horizon`. **MCP cannot create a ticket.** `horizon_signin_steam`,
+`horizon_link_steam` and `horizon_match_steam_friends` are meant for tests with a
+ticket (or Steam IDs) the developer copies from a running game. A ticket is
+validated once and is short lived, so copy a fresh one for every call.
+
+`horizon_signin_steam({steamTicket, displayName?, createIfMissing?, includeRefreshToken?})`
+posts `type: STEAM` to `/signin`. A success adds `created` (true when this call
+created the player) and `steamId` to the usual signin response. Without
+`createIfMissing: true` an unknown Steam ID answers 404 `USER_NOT_FOUND` and nothing
+is created. Steam signup through `/signup` is not an MCP tool, use
+`createIfMissing` instead.
+
+| `authStatus` | HTTP | Meaning and next step |
+|--------------|------|-----------------------|
+| `INVALID_STEAM_TICKET` | 401 | Valve rejected the ticket, or identity or App ID do not match. Copy a fresh ticket |
+| `STEAM_NOT_CONFIGURED` | 400 | Steam is disabled for the key or App ID or publisher key is missing. Configure it in the dashboard or with `horizon_admin_steam_config_set` |
+| `STEAM_NOT_OWNED` | 403 | The account does not own the game and the project requires ownership |
+| `STEAM_UNAVAILABLE` | 503 | Valve timeout, 5xx or network error. Nothing was created. Retry later |
+| `USER_NOT_FOUND` | 404 | Signin with `createIfMissing` not true and no player for this Steam ID |
+
+The MCP error text names the status and adds one line with the cause and next step.
+Friend matching has its own statuses, see `horizon://docs/friends`.
+
 ## Long sessions: opt-in, secure storage, serial rotation
 
 Existing requests omit `includeRefreshToken` and keep their access-only contract.
 Access sessions have a **one-hour sliding lifetime**. Use a long session only
 when the player/product explicitly chooses it and platform secure storage is
-implemented. All four signin types accept `includeRefreshToken: true`.
+implemented. All five signin types accept `includeRefreshToken: true`.
 Immediately authenticated anonymous/Apple signup accepts it too. Google signup
 already issues access without opt-in. Unverified email signup never issues tokens.
 
@@ -165,7 +206,7 @@ than looping refresh attempts.
 | `horizon_check_auth` | `POST /check-auth` `{userId, sessionToken}` | 200 `{userId?, isAuthenticated, authStatus, message?}`; valid checks renew access idle time |
 | `horizon_signout` | `POST /signout`, **Bearer accessToken**, `{allSessions: false}` | Empty **204** (`null`); revokes current access/refresh family; explicit `true` revokes all user sessions |
 | `horizon_change_name` | `POST /change-name` `{userId, sessionToken, newName}` | 200 AuthStatusResponse; new name 1-50 characters |
-| `horizon_link_email` / `horizon_link_google` / `horizon_link_apple` | `POST /link` `{userId, sessionToken, type, ...credentials}` | 200 with `isAnonymous: false` and the same userId; EMAIL answers USER_NOT_VERIFIED, GOOGLE and APPLE AUTHENTICATED; the guest anonymous token is deleted; 409 when taken or not a guest |
+| `horizon_link_email` / `horizon_link_google` / `horizon_link_apple` / `horizon_link_steam` | `POST /link` `{userId, sessionToken, type, ...credentials}` | 200 with the same userId. EMAIL answers USER_NOT_VERIFIED, the others AUTHENTICATED (Steam adds `steamId`). A guest turns into that account type (`isAnonymous: false`) and its anonymous token is deleted. Any other player keeps its provider and gains the new one. 409 `PROVIDER_ALREADY_SET` when the player already has that provider, 409 `PROVIDER_ALREADY_LINKED` when its identity belongs to another player of this key (non guests and Steam). A guest linking a taken email, Google or Apple identity gets the legacy 409 `{"error":"..."}` without `authStatus`: handle both shapes. No unlink and no merge |
 | `horizon_verify_email` | `POST /verify-email` `{token}` | Empty 200 (`null`); consumes verification token |
 | `horizon_forgot_password` | `POST /forgot-password` `{email}` | Empty 200 (`null`) even for unknown emails; may send reset email, never proves delivery/existence |
 | `horizon_reset_password` | `POST /reset-password` `{token, newPassword}` | Empty 200 (`null`); single-use reset, password 8-128 characters, revokes all sessions/refresh families |
@@ -175,7 +216,7 @@ than looping refresh attempts.
 `USER_DEACTIVATED` or `USER_DELETED`. Inspect those fields. The complete auth enum
 also includes `AUTHENTICATED`, `USER_ALREADY_EXISTS`, `USER_NOT_VERIFIED`,
 `TOKEN_EXPIRED`, `INVALID_TOKEN`, `INVALID_APPLE_TOKEN`, `APPLE_EMAIL_CONFLICT`
-and `APPLE_NOT_CONFIGURED`. `FAILED` and `NOT_VERIFIED` are not server auth values.
+`APPLE_NOT_CONFIGURED`, `INVALID_STEAM_TICKET`, `STEAM_NOT_CONFIGURED`, `STEAM_NOT_OWNED`, `STEAM_UNAVAILABLE`, `PROVIDER_ALREADY_SET` and `PROVIDER_ALREADY_LINKED`. `FAILED` and `NOT_VERIFIED` are not server auth values.
 
 Call server signout before clearing the local session. SDK-local `SignOut()`
 alone does not revoke server tokens. On confirmed signout/reset clear corresponding
@@ -204,7 +245,7 @@ Godot's checked convenience helper attempts signup after any signin failure, so
 implement the `USER_NOT_FOUND` condition explicitly instead. Check the installed
 SDK source/version before choosing a convenience flow.
 
-Direct MCP tools cover all four signup/signin types and the remaining auth
+Direct MCP tools cover all signup/signin types except Steam signup (use `createIfMissing`) and the remaining auth
 operations above, including refresh. Provider consent UI, OAuth redirects, secure device storage and
 cross-tab serialization stay in the application. MCP makes one request per call,
 without provider fallback, retries, credential persistence or account linking.

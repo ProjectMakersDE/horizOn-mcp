@@ -23,7 +23,7 @@ import {
 } from "./_utils.js";
 
 const SCOPE_BY_ID =
-  "an Account Key with full-account access or the CLOUD_SAVE feature group; project-scoped keys are denied (403) for this call.";
+  "an Account Key with full-account access or the CLOUD_SAVE feature group; a project-scoped Account Key only for its own project (a record of another project answers 404).";
 
 const SAVE_FIELDS =
   "id, accountId, apiKeyId, apiKeyName, userId, saveData (the decrypted content as a string), dataSizeBytes, createdAt, updatedAt, isActive";

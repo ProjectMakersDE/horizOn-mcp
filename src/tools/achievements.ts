@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 import { createApiClientFromEnv, sessionHeaders } from "./api-client.js";
 import { describeTool, noApiKeyResponse, errorResponse, jsonResponse, READ_ONLY, IDEMPOTENT_WRITE, SESSION_REQUIRED, SESSION_ERRORS } from "./tool-helpers.js";
 
-export const achievementKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,23}$(?![\s\S])/)
+export const achievementKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,23}$/)
   .describe("Stable configured achievement key; never replace it to retry an unlock");
 const session = {
   userId: z.string().uuid().describe("Signed-in player UUID matching the session"),
@@ -20,9 +20,9 @@ export function registerAchievementsTools(server: McpServer): void {
       use: "loading progress or refreshing after newlyUnlocked statistics or explicit user action; achievements have no WebSocket topic.",
       avoid: "changing balances or revealing locked hidden achievements.", requires: SESSION_REQUIRED,
       effects: "None (read only). Does not grant anything.",
-      returns: "{userId,revision,definitionVersion,definitions,progress,limits,serverTime}. definitions=null retains matching cached definitions; [] clears them. Scope caches to host/project/player/session. Compact progress has rewardState=complete, nullable unknown unlockedAt and no pendingReward/inboxEntryId copy. Legacy unsettled originals remain visible until verified cold settlement.", errors,
+      returns: "{userId,revision,definitionVersion,definitions,progress,limits,serverTime}. Each definition carries steamApiName (string or null): the Steam achievement API name a Steam game sets after an unlock. definitions=null retains matching cached definitions; [] clears them. Scope caches to host/project/player/session. Compact progress has rewardState=complete, nullable unknown unlockedAt and no pendingReward/inboxEntryId copy. Legacy unsettled originals remain visible until verified cold settlement.", errors,
     }),
-    inputSchema: { ...session, definitionVersion: z.string().regex(/^[a-f0-9]{64}$(?![\s\S])/).optional().describe("Opaque version from the matching cached snapshot; omit for full definitions") },
+    inputSchema: { ...session, definitionVersion: z.string().regex(/^[a-f0-9]{64}$/).optional().describe("Opaque version from the matching cached snapshot; omit for full definitions") },
     annotations: READ_ONLY,
   }, async ({ userId, sessionToken, definitionVersion }) => {
     const client = createApiClientFromEnv(); if (!client) return noApiKeyResponse();
@@ -36,7 +36,7 @@ export function registerAchievementsTools(server: McpServer): void {
       use: "an explicit game event meets this manual achievement's rule.",
       avoid: "statistic achievements or client-chosen reward amounts.", requires: SESSION_REQUIRED,
       effects: "Commits the permanent completion bit and configured Player Values rewards in one transaction, immediately. No new Inbox or reward-history copy. Repeating the same key never grants twice, including after archival. This tool does not retry automatically.",
-      returns: "{achievements,newlyUnlocked,replayed,deliveryResults:[]}. On success explicitly refresh Player Values to replace the balance cache; do not claim or add a reward locally.", errors,
+      returns: "{achievements,newlyUnlocked,newlyUnlockedSteamApiNames,replayed,deliveryResults:[]}. newlyUnlocked stays a list of keys. newlyUnlockedSteamApiNames lists the Steam API names of the newly unlocked achievements that have one, in the same order (empty when none), which a Steam game passes to SteamUserStats.SetAchievement. On success explicitly refresh Player Values to replace the balance cache; do not claim or add a reward locally.", errors,
     }), inputSchema: { ...session, key: achievementKey }, annotations: IDEMPOTENT_WRITE,
   }, async ({ userId, sessionToken, key }) => {
     const client = createApiClientFromEnv(); if (!client) return noApiKeyResponse();
