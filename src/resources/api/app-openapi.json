@@ -1834,6 +1834,20 @@
         ],
         "type": "object"
       },
+      "PublicPlayerDisplay": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/PlayerProfileView"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "type": "object"
+      },
       "PurchasePlayerValuesRequest": {
         "properties": {
           "offerKey": {
@@ -2768,6 +2782,38 @@
         ],
         "type": "object"
       },
+      "SteamFriendMatch": {
+        "properties": {
+          "display": {
+            "$ref": "#/components/schemas/PublicPlayerDisplay"
+          },
+          "state": {
+            "enum": [
+              "FRIEND",
+              "REQUEST_SENT",
+              "INCOMING",
+              "LIMIT_REACHED",
+              "BLOCKED_OR_UNAVAILABLE",
+              "NONE"
+            ],
+            "type": "string"
+          },
+          "steamId": {
+            "type": "string"
+          },
+          "userId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display",
+          "state",
+          "steamId",
+          "userId"
+        ],
+        "type": "object"
+      },
       "SteamFriendsMatchRequest": {
         "properties": {
           "steamIds": {
@@ -2784,6 +2830,29 @@
         "required": [
           "steamIds",
           "userId"
+        ],
+        "type": "object"
+      },
+      "SteamFriendsMatchResponse": {
+        "properties": {
+          "autoFriends": {
+            "type": "boolean"
+          },
+          "friendsRevision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SteamFriendMatch"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "autoFriends",
+          "friendsRevision",
+          "matches"
         ],
         "type": "object"
       },
@@ -3192,6 +3261,7 @@
   "paths": {
     "/api/v1/app/achievements": {
       "get": {
+        "description": "Achievement definitions may carry steamApiName, the API name of the matching Steam achievement.",
         "operationId": "get_8",
         "parameters": [
           {
@@ -3261,6 +3331,7 @@
     },
     "/api/v1/app/achievements/unlock": {
       "post": {
+        "description": "Response: achievements view, newlyUnlocked (achievement keys), newlyUnlockedSteamApiNames (Steam API names of newlyUnlocked in the same order, only those that have one), replayed and deliveryResults.",
         "operationId": "unlock",
         "requestBody": {
           "content": {
@@ -7738,6 +7809,7 @@
         ]
       },
       "post": {
+        "description": "Response: statistics snapshot with newlyUnlocked (achievement keys) and newlyUnlockedSteamApiNames (Steam API names of newlyUnlocked in the same order, only those that have one).",
         "operationId": "update_2",
         "requestBody": {
           "content": {
@@ -7814,13 +7886,53 @@
         "responses": {
           "200": {
             "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SteamFriendsMatchResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
               "*/*": {
                 "schema": {
                   "type": "object"
                 }
               }
             },
-            "description": "OK"
+            "description": "STEAM_NOT_LINKED or invalid request"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "SESSION_REQUIRED"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "SESSION_FORBIDDEN"
+          },
+          "429": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "RATE_LIMITED with retryAfterSeconds and the Retry-After header"
           }
         },
         "summary": "Match Steam friends",
@@ -8127,7 +8239,7 @@
     },
     "/api/v1/app/user-management/link": {
       "post": {
-        "description": "\nTurns the signed-in guest into an EMAIL, GOOGLE, APPLE or STEAM account, or adds a sign-in\nmethod the signed-in non guest player does not have yet (TASK-1193). The user ID, scores,\ncloud saves and all other player data stay because the same user is updated. A guest token\nstops working afterwards, the current session keeps working. Only the player calls this\nwith their own session.\n\nEMAIL needs `email` and `password` and sends a verification email. A non guest stays\nsigned in through its other methods, email sign-in waits for the verification link.\nGOOGLE needs `googleAuthorizationCode` and `googleRedirectUri`. APPLE needs\n`appleIdentityToken`. STEAM needs `steamTicket` from GetAuthTicketForWebApi(\"horizon\").\n\nReturns 409 PROVIDER_ALREADY_SET when the player has this method, 409\nPROVIDER_ALREADY_LINKED when it belongs to another player. A guest linking EMAIL, GOOGLE\nor APPLE to a taken account keeps the earlier 409 with an `error` body. STEAM answers 401\nINVALID_STEAM_TICKET, 400 STEAM_NOT_CONFIGURED, 403 STEAM_NOT_OWNED or 503\nSTEAM_UNAVAILABLE.\n        ",
+        "description": "\nTurns the signed-in guest into an EMAIL, GOOGLE, APPLE or STEAM account, or adds a sign-in\nmethod the signed-in non guest player does not have yet. The user ID, scores,\ncloud saves and all other player data stay because the same user is updated. A guest token\nstops working afterwards, the current session keeps working. Only the player calls this\nwith their own session.\n\nEMAIL needs `email` and `password` and sends a verification email. A non guest stays\nsigned in through its other methods, email sign-in waits for the verification link.\nGOOGLE needs `googleAuthorizationCode` and `googleRedirectUri`. APPLE needs\n`appleIdentityToken`. STEAM needs `steamTicket` from GetAuthTicketForWebApi(\"horizon\").\n\nReturns 409 PROVIDER_ALREADY_SET when the player has this method, 409\nPROVIDER_ALREADY_LINKED when it belongs to another player. A guest linking EMAIL, GOOGLE\nor APPLE to a taken account keeps the earlier 409 with an `error` body. STEAM answers 401\nINVALID_STEAM_TICKET, 400 STEAM_NOT_CONFIGURED, 403 STEAM_NOT_OWNED or 503\nSTEAM_UNAVAILABLE.\n        ",
         "operationId": "linkAccount",
         "requestBody": {
           "content": {
