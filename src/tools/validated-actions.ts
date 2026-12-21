@@ -278,7 +278,7 @@ export function registerValidatedActionsTools(server: McpServer): void {
       userId: userIdSchema,
       sessionToken: sessionTokenSchema,
       leaderboardKey: leaderboardKeySchema(
-        "Board key to bind the ticket to, from horizon_list_leaderboards (1 to 64 characters: a-z, 0-9, _ and -). Omit for an unbound ticket (currency only runs, or choose the board at submit).",
+        "Board key to bind the ticket to, from horizon_list_leaderboards (1 to 64 characters: a-z, 0-9, _ and -). Required for SUM at start. Omit for a standalone action.",
       ),
       gameVersion: contextVersionSchema("Game build version, for example \"1.4.2\""),
       contentVersion: contextVersionSchema("Version of the game content (levels, balancing data) the run uses"),
@@ -330,13 +330,14 @@ export function registerValidatedActionsTools(server: McpServer): void {
       avoid: "runs without a ticket (use horizon_submit_score on normal boards) and reading balances (use horizon_get_state).",
       requires:
         SESSION_REQUIRED + " The ticket from horizon_start_run and exactly one of inputLogHash (a ready SHA-256), inputLogBase64 (raw log bytes, hashed locally) or inputLog (UTF-8 text, hashed locally); the log itself is never sent. " +
-        "score is required when a board is targeted (the ticket's board, or leaderboardKey) and ignored otherwise. " +
+        "Send the individual score for a board or standalone SCORE action. SUM requires a ticket started for this board. " +
         "Send earned ({key, amount}[]) only when the API key's rules define values: positive amounts earn, negative amounts spend.",
       effects:
-        "consumes the ticket (single use, also when rejected); an accepted run writes the score (best score kept) and changes the balances of earned values. " +
-        "The same ticket cannot be submitted twice.",
+        "Accepts at most once. A SUM board or object action commits its applied amount and earned values together. " +
+        "After a timeout, retry the same ticket and inputs before expiry to recover its receipt.",
       returns:
-        "{accepted, runId, leaderboardKey, score, bestScore, isNewHighScore, rank, durationSeconds, state, evidence, sus} plus inputLogHash (the hash that was sent). " +
+        "{accepted, runId, leaderboardKey, score, bestScore, isNewHighScore, rank, durationSeconds, state, evidence, sus, contribution, objectChange, replayed} plus inputLogHash (the hash that was sent). " +
+        "SUM takes one positive action score. contribution is the applied amount, bestScore the running total. " +
         SUS_RESULT_NOTE + " " +
         STATE_RESULT_NOTE + " " +
         EVIDENCE_RESULT_NOTE,
@@ -368,7 +369,7 @@ export function registerValidatedActionsTools(server: McpServer): void {
         .min(0)
         .max(MAX_SCORE)
         .optional()
-        .describe("Claimed score (0 to 9007199254740991). Required when a board is targeted, ignored for a run without board."),
+        .describe("Claimed score (0 to 9007199254740991). Required for a board or standalone SCORE action."),
       stage: z
         .string()
         .regex(STAGE_PATTERN, "Stage key: lowercase letters, digits, '.', '_', '-', 1 to 32 characters")

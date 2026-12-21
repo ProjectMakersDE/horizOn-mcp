@@ -42,7 +42,7 @@ describe("admin leaderboard board tools over MCP", () => {
     return { url: new URL(url), options };
   }
 
-  it("registers the six board tools with matching annotations", async () => {
+  it("registers the seven board tools with matching annotations", async () => {
     const { tools } = await client.listTools();
     const byName = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
     expect(Object.keys(byName).sort()).toEqual([
@@ -50,12 +50,29 @@ describe("admin leaderboard board tools over MCP", () => {
       "horizon_admin_leaderboard_boards_delete",
       "horizon_admin_leaderboard_boards_get",
       "horizon_admin_leaderboard_boards_list",
+      "horizon_admin_leaderboard_boards_preview",
       "horizon_admin_leaderboard_boards_rewards_list",
       "horizon_admin_leaderboard_boards_update",
     ]);
     expect(byName.horizon_admin_leaderboard_boards_rewards_list?.readOnlyHint).toBe(true);
     expect(byName.horizon_admin_leaderboard_boards_list?.readOnlyHint).toBe(true);
     expect(byName.horizon_admin_leaderboard_boards_delete?.destructiveHint).toBe(true);
+  });
+
+  it("previews a formula and forwards SUM options to the existing board", async () => {
+    const inputs = { startValue: 100, total: 40, participants: 2, highest: 30, durationSeconds: 60, elapsedSeconds: 60, goalAt: null };
+    await client.callTool({ name: "horizon_admin_leaderboard_boards_preview", arguments: { projectApiKeyId: PROJECT_KEY, formula: "total", inputs } });
+    expect(lastCall().url.pathname).toBe("/api/v1/admin/leaderboards/preview");
+    expect(JSON.parse(String(lastCall().options.body))).toEqual({ apiKeyId: PROJECT_KEY, formula: "total", inputs });
+    request.mockResolvedValue(new Response("{}"));
+    const options = { scoreMode: "SUM", contributions: {
+      limit: { max: 5, window: "UTC_DAY" },
+      effect: { collection: "goals", objectId: BOARD_ID, field: "remaining", format: "integer",
+        operation: "SUBTRACT", source: "SCORE", min: 0, max: 1000000, boundary: "CLAMP" },
+      nextValue: "startValue", bonus: [{ key: "coins", amount: 25 }],
+    } };
+    await client.callTool({ name: "horizon_admin_leaderboard_boards_update", arguments: { boardId: BOARD_ID, ...options } });
+    expect(JSON.parse(String(lastCall().options.body))).toEqual(options);
   });
 
   it("lists the boards with apiKeyId as query parameter", async () => {
@@ -159,6 +176,11 @@ describe("admin leaderboard board tools over MCP", () => {
       { boardId: BOARD_ID, period: { type: "WEEKLY", weekday: 8 } },
       { boardId: BOARD_ID, period: { type: "MONTHLY", monthDay: 29 } },
       { boardId: BOARD_ID, period: { type: "DAILY" } },
+      { boardId: BOARD_ID, contributions: { nextValue: "100" } },
+      { boardId: BOARD_ID, contributions: { script: "x" } },
+      { boardId: BOARD_ID, contributions: { limit: { max: 2147483648, window: "PERIOD" } } },
+      { boardId: BOARD_ID, contributions: { effect: { collection: "goals", objectId: BOARD_ID, field: "hp", format: "integer",
+        min: 0, max: 10, operation: "SUBTRACT", source: "SCORE", amount: 1, boundary: "CLAMP" } } },
       { boardId: BOARD_ID, rewardTiers: [{ from: 1, to: 1, values: [{ key: "coins", amount: 0 }] }] },
       { boardId: BOARD_ID, rewardTiers: [{ from: 1, to: 1, values: [] }] },
     ]) {

@@ -89,11 +89,11 @@ Start errors besides the session and run limit codes: `400 INITIAL_STATE_INVALID
 | `ticket` | string | Yes | From the start call, unchanged |
 | `inputLogHash` | string | Yes | SHA-256 of the input log, 64 hex characters |
 | `leaderboardKey` | string | No | Target board. Omit to use the ticket's board. Required for a leaderboard write with an unbound ticket |
-| `score` | integer | When a board is targeted | Ignored for a run without board |
+| `score` | integer | Board or standalone SCORE effect | Send one positive integer for SUM or a SCORE effect |
 | `stage` | string | No | Stage key for stage rules |
 | `earned` | array of `{key, amount}` | No | Earned (positive) or spent (negative) server-owned values, at most 64, each key once. Every key must be defined in the values of the rules |
 
-Blank `leaderboardKey` and `stage` count as absent. A run without board checks only the stage and duration rules of the defaults.
+Blank `leaderboardKey` and `stage` count as absent. A standalone SCORE effect also checks the configured score bounds. Ordinary runs without a board ignore the score.
 
 **Response (200):**
 
@@ -113,9 +113,15 @@ Blank `leaderboardKey` and `stage` count as absent. A run without board checks o
 }
 ```
 
-`bestScore` is the player's row after the write and `rank` its 1-based position. For a run without board `leaderboardKey`, `score`, `bestScore` and `rank` are `null` and `isNewHighScore` is `false`. `state` is the server-owned player state after the run (see below); it is `null` when the rules define no values. `evidence` is `null`, or `{"required": true, "runId": "...", "uploadBefore": "...Z", "maxBytes": 32768}` when the server asks for the input log (see [Evidence](#evidence)). `sus` is `true` when the run was accepted but crossed a soft threshold of the rules; the game passes it on, the flag names stay on the server. Rejected runs are never sus, and an older server without the field reads as `false`.
+`bestScore` is the player's row after the write and `rank` its 1-based position. Without a board, `leaderboardKey`, `bestScore` and `rank` are `null` and `isNewHighScore` is `false`. `state` is the server-owned player state after the run (see below); it is `null` when the rules define no values. `evidence` is `null`, or `{"required": true, "runId": "...", "uploadBefore": "...Z", "maxBytes": 32768}` when the server asks for the input log (see [Evidence](#evidence)). `sus` is `true` when the run was accepted but crossed a soft threshold of the rules; the game passes it on, the flag names stay on the server. Rejected runs are never sus, and an older server without the field reads as `false`.
 
-A run without board still applies `earned`, so a pure currency run needs no leaderboard.
+A run without a board can still apply `earned`.
+
+### Protected number changes
+
+On a [SUM board](leaderboard.md), configure `contributions.effect`. For a standalone action without board or match, configure the same structure as top-level `objectEffect` in `horizon_admin_validated_rules_set`. Read and preserve the other settings. This standalone option applies to all such runs in that project. Use `source: "SCORE"` with `defaults.maxScore`, or `source: "FIXED"` with a positive `amount`. The object and field come only from the admin configuration. Choose `ADD` or `SUBTRACT` and nonnegative safe integer bounds. `REJECT` refuses a hit outside the bounds. `CLAMP` applies only the available part. An exhausted goal accepts no more hits.
+
+With 1000 remaining, a validated 250 leaves 750. With only 40 left, a clamped 250 credits 40 and returns `objectChange` with `amount: 40`, `value: 0`, the new `revision` and `reached: true`. The credited `contribution`, the player's SUM total, the shared number and earned values commit with the ticket. After a timeout, retry the same inputs and ticket before expiry. An accepted duplicate returns a receipt with `replayed: true`. Read state separately to refresh balances. These checks enforce the configured plausibility rules. They cannot establish that the client played a fight honestly.
 
 Order of checks: rate limit, session, body, ticket (`TICKET_INVALID`, `TICKET_FOREIGN`, `TICKET_EXPIRED`), board (`LEADERBOARD_NOT_FOUND`, `LEADERBOARD_MISMATCH`), `SCORE_REQUIRED`, `PLAYER_NAME_REQUIRED`, rules, earned values (`UNKNOWN_VALUE_KEY` and `DUPLICATE_VALUE_KEY` over all entries first, then per entry `EARNED_ABOVE_MAX`, `EARNED_BELOW_MIN`, `INSUFFICIENT_BALANCE`), atomic ticket consumption (`TICKET_CONSUMED`), write, state credit.
 

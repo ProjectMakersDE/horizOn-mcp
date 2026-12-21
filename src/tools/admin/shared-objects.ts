@@ -56,7 +56,7 @@ export function registerAdminSharedObjectsTools(server: McpServer): void {
   });
   server.registerTool("horizon_admin_shared_object_create", {
     title: "Create Owned Shared Object", description: description("Creates an object for an explicit active owner using their original usage revision.", "One atomic create, stored charges and owner count. Server generates UUID. One HTTP attempt.", "{object,usage,pollAfterSeconds,serverTime}"),
-    inputSchema: { ...project, collection: sharedKey, ownerId: z.string().uuid().describe("Explicit active owner UUID; its original usage revision is the creation precondition"), expectedRevision: sharedRevision, ...sharedData, groupId: z.string().uuid().optional().describe("Immutable group UUID with current owner membership when required") }, annotations: IDEMPOTENT_WRITE,
+    inputSchema: { ...project, collection: sharedKey, ownerId: z.string().uuid().describe("Active player UUID or the projectApiKeyId for an all-read, dashboard-write collection without TTL. Use its original usage revision."), expectedRevision: sharedRevision, ...sharedData, groupId: z.string().uuid().optional().describe("Immutable group UUID with current owner membership when required") }, annotations: IDEMPOTENT_WRITE,
   }, async ({ projectApiKeyId, collection, ownerId, expectedRevision, ...data }) => {
     const client = getAdminClient(); if (!client) return noAdminClientResponse();
     try { return jsonResponse(await client.post(path("/" + collection + "/objects", projectApiKeyId), { ownerId, ...data }, { "If-Match": String(expectedRevision) })); } catch (error) { return errorResponse(error); }

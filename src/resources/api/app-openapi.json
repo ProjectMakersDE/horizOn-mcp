@@ -354,6 +354,75 @@
         ],
         "type": "object"
       },
+      "ContributionLimit": {
+        "properties": {
+          "max": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "window": {
+            "enum": [
+              "UTC_DAY",
+              "PERIOD"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "max",
+          "window"
+        ],
+        "type": "object"
+      },
+      "ContributionRules": {
+        "properties": {
+          "bonus": {
+            "items": {
+              "$ref": "#/components/schemas/RewardValue"
+            },
+            "type": "array"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/ObjectEffect"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/ContributionLimit"
+          },
+          "nextValue": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CoopGoldResponse": {
+        "properties": {
+          "budget": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "credited": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "earned": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "half": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ticketId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "CreateCrashReportRequest": {
         "properties": {
           "appVersion": {
@@ -1159,6 +1228,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "contributions": {
+            "$ref": "#/components/schemas/ContributionRules"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -1187,12 +1259,35 @@
           "name": {
             "type": "string"
           },
+          "nextContributions": {
+            "$ref": "#/components/schemas/ContributionRules"
+          },
+          "nextScoreMode": {
+            "enum": [
+              "BEST",
+              "SUM"
+            ],
+            "type": "string"
+          },
           "period": {
             "$ref": "#/components/schemas/LeaderboardPeriodInfo"
+          },
+          "previousContributions": {
+            "$ref": "#/components/schemas/ContributionRules"
+          },
+          "previousResult": {
+            "$ref": "#/components/schemas/PeriodResult"
           },
           "scoreCount": {
             "format": "int64",
             "type": "integer"
+          },
+          "scoreMode": {
+            "enum": [
+              "BEST",
+              "SUM"
+            ],
+            "type": "string"
           },
           "sortOrder": {
             "enum": [
@@ -1216,6 +1311,7 @@
           "isActive",
           "key",
           "name",
+          "scoreMode",
           "sortOrder",
           "updatedAt",
           "validatedOnly"
@@ -1623,6 +1719,94 @@
         ],
         "type": "object"
       },
+      "ObjectChange": {
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reached": {
+            "type": "boolean"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "value": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "reached",
+          "revision",
+          "value"
+        ],
+        "type": "object"
+      },
+      "ObjectEffect": {
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "boundary": {
+            "enum": [
+              "CLAMP",
+              "REJECT"
+            ],
+            "type": "string"
+          },
+          "collection": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "objectId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "ADD",
+              "SUBTRACT"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "SCORE",
+              "FIXED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "boundary",
+          "collection",
+          "field",
+          "format",
+          "max",
+          "min",
+          "objectId",
+          "operation",
+          "source"
+        ],
+        "type": "object"
+      },
       "PeriodRange": {
         "properties": {
           "end": {
@@ -1641,6 +1825,59 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "PeriodResult": {
+        "properties": {
+          "average": {
+            "format": "double",
+            "type": "number"
+          },
+          "durationSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "elapsedSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "goalAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "highest": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "nextValue": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "participants": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startValue": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "average",
+          "durationSeconds",
+          "elapsedSeconds",
+          "highest",
+          "participants",
+          "startValue",
+          "total"
+        ],
         "type": "object"
       },
       "PlayerProfileLimitsView": {
@@ -2078,6 +2315,22 @@
           "from",
           "to",
           "values"
+        ],
+        "type": "object"
+      },
+      "RewardValue": {
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "key"
         ],
         "type": "object"
       },
@@ -2976,6 +3229,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "contribution": {
+            "format": "int64",
+            "type": "integer"
+          },
           "durationSeconds": {
             "format": "int64",
             "type": "integer"
@@ -2989,9 +3246,15 @@
           "leaderboardKey": {
             "type": "string"
           },
+          "objectChange": {
+            "$ref": "#/components/schemas/ObjectChange"
+          },
           "rank": {
             "format": "int64",
             "type": "integer"
+          },
+          "replayed": {
+            "type": "boolean"
           },
           "runId": {
             "format": "uuid",
@@ -3939,7 +4202,7 @@
     },
     "/api/v1/app/email-sending/send": {
       "post": {
-        "description": "\nSend an email to a registered user using a template. If scheduledAt is provided, the email\nis scheduled for later delivery. If omitted, the email is sent on the next ticker run.\n\nThe recipient must be a registered user with a verified email address.\nVariable values are substituted into the template at delivery time.\n        ",
+        "description": "\nSend an email to a registered user using a template. If scheduledAt is provided, the email\nis scheduled for later delivery. If omitted, the email is sent on the next ticker run.\n\nThe recipient must be a registered user with a verified email address.\nVariable values are substituted into the template at delivery time.\nEach player can be sent at most one email per 24 hours (immediate and scheduled emails count\nwhen queued, a cancelled email frees the slot). Further requests return 429.\n        ",
         "operationId": "sendEmail",
         "requestBody": {
           "content": {
@@ -4000,7 +4263,7 @@
                 }
               }
             },
-            "description": "Rate limit exceeded"
+            "description": "Rate limit exceeded or daily email limit for this player reached"
           }
         },
         "summary": "Send an email",
@@ -5505,6 +5768,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "community",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -5536,6 +5808,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "community",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           }
         ],
@@ -6722,7 +7003,7 @@
     },
     "/api/v1/app/matches/{id}/start": {
       "post": {
-        "operationId": "start",
+        "operationId": "start_1",
         "parameters": [
           {
             "in": "path",
@@ -8688,6 +8969,86 @@
         "summary": "Verify Email - Confirm user email address",
         "tags": [
           "User Management"
+        ]
+      }
+    },
+    "/api/v1/app/validated-actions/coop-gold/abort": {
+      "post": {
+        "operationId": "abort",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoopGoldResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "coop-gold-controller"
+        ]
+      }
+    },
+    "/api/v1/app/validated-actions/coop-gold/finish": {
+      "post": {
+        "operationId": "finish",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoopGoldResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "coop-gold-controller"
+        ]
+      }
+    },
+    "/api/v1/app/validated-actions/coop-gold/receipt": {
+      "post": {
+        "operationId": "receipt",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoopGoldResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "coop-gold-controller"
+        ]
+      }
+    },
+    "/api/v1/app/validated-actions/coop-gold/start": {
+      "post": {
+        "operationId": "start",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoopGoldResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "coop-gold-controller"
         ]
       }
     },

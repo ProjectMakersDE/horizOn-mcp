@@ -11,6 +11,8 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
+import { objectEffectSchema } from "../shared-object-schemas.js";
+import { INT32_MAX } from "../feature-bounds.js";
 import {
   getAdminClient,
   noAdminClientResponse,
@@ -30,11 +32,11 @@ const SCOPE =
   "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped key only for its own projectApiKeyId.";
 
 const BOARD_FIELDS =
-  "{id, apiKeyId, key, name, sortOrder (DESC or ASC), isActive, validatedOnly, evidenceTopN, evictionMode (LOWEST or OLDEST), scoreCount, createdAt, updatedAt, period}. " +
+  "{id, apiKeyId, key, name, sortOrder (DESC or ASC), isActive, validatedOnly, evidenceTopN, evictionMode (LOWEST or OLDEST), scoreCount, createdAt, updatedAt, period, scoreMode, contributions, nextScoreMode, nextContributions, previousContributions, previousResult}. " +
   "period (left out for boards never scheduled) is {type, weekday, monthDay, hour, current {start, end}, previous {start, end, finalAt, standingsFinal}, rewards (current period), previousRewards, nextRewards (configured), tieRule SHARED_RANK}";
 
 const PERIOD_RULES =
-  "period and rewardTiers apply from the next period on; the running period keeps its end and its frozen reward tiers. " +
+  "Schedule, rewards and contribution changes take effect at the next period boundary. " +
   "Periods reset at a full hour in UTC; equal scores share a rank (1, 1, 3) on boards with a period. Unclaimed rewards expire when the following period ends.";
 
 const PERIOD_ERRORS =
@@ -94,6 +96,17 @@ const rewardTiersSchema = z
   )
   .max(20)
   .describe("Rank rewards per previous period: at most 20 tiers with non-overlapping rank ranges; [] removes all rewards");
+const contributionFields = {
+  scoreMode: z.enum(["BEST", "SUM"]).optional().describe("BEST by default. SUM adds individual validated hits on a descending periodic board."),
+  contributions: z.strictObject({
+    limit: z.strictObject({ max: z.int().positive().max(INT32_MAX), window: z.enum(["UTC_DAY", "PERIOD"]) }).optional(),
+    effect: objectEffectSchema.optional(),
+    nextValue: z.string().min(1).max(1024).optional(),
+    bonus: rewardTiersSchema.element.shape.values.optional(),
+  }).refine(rules => !!rules.effect || (!rules.bonus && !rules.nextValue), "A bonus or next value requires a target")
+    .optional().describe("SUM settings. An effect needs a project-owned object and SHARED_OBJECTS access. A bonus needs PLAYER_VALUES. Test nextValue with preview."),
+};
+
 const evictionModeSchema = z.enum(["LOWEST", "OLDEST"]);
 
 function boardPath(boardId: string, projectApiKeyId?: string): string {
@@ -102,6 +115,40 @@ function boardPath(boardId: string, projectApiKeyId?: string): string {
 }
 
 export function registerAdminLeaderboardBoardTools(server: McpServer): void {
+  server.registerTool(
+    "horizon_admin_leaderboard_boards_preview",
+    {
+      title: "Preview Leaderboard Period",
+      description: describeTool({
+        summary: "Evaluates the next shared field value against sample period totals without saving a rule.",
+        use: "checking a nextValue expression before saving it with horizon_admin_leaderboard_boards_update.",
+        avoid: "reading live standings or applying a change to an object.",
+        requires: SCOPE,
+        effects: "None (read only).",
+        returns: "{value}, the calculated integer. INVALID_FORMULA means the input or expression was rejected.",
+      }, ADMIN_AUTH),
+      inputSchema: {
+        projectApiKeyId: projectApiKeyIdSchema,
+        formula: z.string().min(1).max(1024).describe("Bounded expression, for example max(total,floor(div(startValue,4)))"),
+        inputs: z.strictObject({
+          startValue: z.int().nonnegative(), total: z.int().nonnegative(), participants: z.int().nonnegative(),
+          highest: z.int().nonnegative(), durationSeconds: z.int().positive(), elapsedSeconds: z.int().nonnegative(),
+          goalAt: z.iso.datetime().nullable(),
+        }).describe("Example period values. Use null for goalAt if the goal was missed."),
+      },
+      annotations: READ_ONLY,
+    },
+    async ({ projectApiKeyId, formula, inputs }) => {
+      const client = getAdminClient();
+      if (!client) return noAdminClientResponse();
+      try {
+        return jsonResponse(await client.post(`${BOARDS_PATH}/preview`, { apiKeyId: projectApiKeyId, formula, inputs }));
+      } catch (e) {
+        return errorResponse(e);
+      }
+    },
+  );
+
   server.registerTool(
     "horizon_admin_leaderboard_boards_list",
     {
@@ -175,6 +222,7 @@ export function registerAdminLeaderboardBoardTools(server: McpServer): void {
         period: periodSchema
           .optional()
           .describe("Scoring period: when the board resets (WEEKLY or MONTHLY); leave out or CONTINUOUS for a board that never resets"),
+        ...contributionFields,
         rewardTiers: rewardTiersSchema
           .optional()
           .describe("Rank rewards credited per ended period: tiers {from, to, values [{key, amount}]}; leave out for none"),
@@ -229,7 +277,7 @@ export function registerAdminLeaderboardBoardTools(server: McpServer): void {
       description: describeTool(
         {
           summary: "Changes the settings of one leaderboard board; fields left out stay unchanged. The key cannot be changed.",
-          use: "renaming a board, switching it on or off, changing the sort order, validated only, evidence or eviction settings, or its scoring period and rank rewards.",
+          use: "renaming a board, switching it on or off, changing its scoring mode, contributions, period, rank rewards, sort order, validation, evidence or eviction settings.",
           avoid: "removing scores (use horizon_admin_leaderboard_delete) or the board itself (use horizon_admin_leaderboard_boards_delete).",
           requires: SCOPE,
           effects:
@@ -253,6 +301,7 @@ export function registerAdminLeaderboardBoardTools(server: McpServer): void {
         evidenceTopN: z.number().int().min(0).optional().describe("Evidence for runs reaching this rank; 0 = off"),
         evictionMode: evictionModeSchema.optional().describe("LOWEST or OLDEST"),
         period: periodSchema.optional().describe("New scoring period; leave out to keep it, type CONTINUOUS removes the schedule"),
+        ...contributionFields,
         rewardTiers: rewardTiersSchema.optional().describe("New rank rewards; leave out to keep them, [] removes all rewards"),
       },
       annotations: IDEMPOTENT_WRITE,
@@ -282,7 +331,7 @@ export function registerAdminLeaderboardBoardTools(server: McpServer): void {
           effects: "None (read only).",
           returns:
             "{period {start, end, finalAt, standingsFinal}, claims: [{userId, username, rank, values [{key, amount}], claimedAt}]}. claimedAt is left out while unclaimed. " +
-            "claims stay empty until the standings are final (period end plus the ticket lifetime, at most 6 hours).",
+            "claims stay empty until the standings are final (see finalAt, up to 6 hours after period end).",
           errors: "404 for an unknown or deleted board, or a board of another projectApiKeyId.",
         },
         ADMIN_AUTH,

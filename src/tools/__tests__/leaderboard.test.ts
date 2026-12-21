@@ -202,6 +202,18 @@ describe("registerLeaderboardTools", () => {
     expect(JSON.parse(result.content[0].text).alreadyClaimed).toBe(true);
   });
 
+  it("selects the community bonus without changing the rank claim body", async () => {
+    registerLeaderboardTools(createMockServer());
+    const get = vi.fn().mockResolvedValue({});
+    const post = vi.fn().mockResolvedValue({});
+    mockedCreateApiClient.mockReturnValue({ get, post } as any);
+    const args = { leaderboardKey: "raid", userId: "550e8400-e29b-41d4-a716-446655440000", sessionToken: "session", community: true };
+    await registeredTools.get("horizon_get_leaderboard_reward")!.handler(args);
+    await registeredTools.get("horizon_claim_leaderboard_reward")!.handler(args);
+    expect(get).toHaveBeenCalledWith("/api/v1/app/leaderboards/raid/reward", { userId: args.userId, community: "true" }, expect.anything());
+    expect(post).toHaveBeenCalledWith("/api/v1/app/leaderboards/raid/reward/claim?community=true", { userId: args.userId }, expect.anything());
+  });
+
   it("names the reward error codes and the safe repeat claim", () => {
     registerLeaderboardTools(createMockServer());
     const claim = registeredTools.get("horizon_claim_leaderboard_reward")!.schema as { description: string; annotations: { idempotentHint: boolean } };

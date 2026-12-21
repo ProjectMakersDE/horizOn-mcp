@@ -31,10 +31,12 @@ const profile = lenientObject({
   badges: z.array(z.string()).describe("Displayed badge cosmetic IDs (0 to 3)"),
 }).describe("The player's displayed cosmetics");
 
+const boardScore = z.number().describe("Player's best score on BEST or total accepted contributions on SUM");
+
 const leaderboardEntry = lenientObject({
   position: z.number().describe("1-based position on the board"),
   username: z.string().describe("Player display name"),
-  score: z.number().describe("Best score of the player on this board"),
+  score: boardScore,
   profile,
 });
 
@@ -60,6 +62,8 @@ export const LIST_LEADERBOARDS_OUTPUT = lenientObject({
         isActive: z.boolean().describe("false when the board is disabled"),
         scoreCount: z.number().describe("Number of entries"),
         validatedOnly: z.boolean().describe("true when only horizon_submit_validated may write scores"),
+        scoreMode: z.enum(["BEST", "SUM"]).describe("BEST by default or SUM for validated contributions"),
+        previousResult: z.record(z.string(), z.unknown()).describe("Settled inputs and next value for the previous SUM period"),
         period: z
           .record(z.string(), z.unknown())
           .describe("Scoring period and rank rewards: type, weekday, monthDay, hour, current, previous, rewards, nextRewards; left out when never scheduled"),
@@ -83,7 +87,7 @@ export const LEADERBOARD_ENTRIES_OUTPUT = lenientObject({
 export const USER_RANK_OUTPUT = lenientObject({
   position: z.number().describe("1-based position on the board"),
   username: z.string().describe("Player display name"),
-  score: z.number().describe("Best score of the player on this board"),
+  score: boardScore,
   profile,
   period: periodRange,
 });
