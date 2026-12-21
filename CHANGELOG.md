@@ -1,3 +1,10 @@
+# [1.18.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.17.0...v1.18.0) (2026-12-21)
+
+
+### Features
+
+* **leaderboards:** support a per-player maximum on continuous SUM boards ([9a9c0b0](https://github.com/ProjectMakersDE/horizOn-mcp/commit/9a9c0b0e3b00b71a7bff60c561f7a7f5e42a92e1))
+
 # [1.17.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.16.1...v1.17.0) (2026-12-21)
 
 
