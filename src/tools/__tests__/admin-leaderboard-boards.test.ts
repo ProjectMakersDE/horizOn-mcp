@@ -59,6 +59,12 @@ describe("admin leaderboard board tools over MCP", () => {
     expect(byName.horizon_admin_leaderboard_boards_delete?.destructiveHint).toBe(true);
   });
 
+  it("forwards the continuous SUM ceiling without adding a schedule", async () => {
+    const options = { scoreMode: "SUM", contributions: { maxTotal: 100 } };
+    await client.callTool({ name: "horizon_admin_leaderboard_boards_update", arguments: { boardId: BOARD_ID, ...options } });
+    expect(JSON.parse(String(lastCall().options.body))).toEqual(options);
+  });
+
   it("previews a formula and forwards SUM options to the existing board", async () => {
     const inputs = { startValue: 100, total: 40, participants: 2, highest: 30, durationSeconds: 60, elapsedSeconds: 60, goalAt: null };
     await client.callTool({ name: "horizon_admin_leaderboard_boards_preview", arguments: { projectApiKeyId: PROJECT_KEY, formula: "total", inputs } });
@@ -177,6 +183,10 @@ describe("admin leaderboard board tools over MCP", () => {
       { boardId: BOARD_ID, period: { type: "MONTHLY", monthDay: 29 } },
       { boardId: BOARD_ID, period: { type: "DAILY" } },
       { boardId: BOARD_ID, contributions: { nextValue: "100" } },
+      { boardId: BOARD_ID, contributions: { maxTotal: 0 } },
+      { boardId: BOARD_ID, contributions: { maxTotal: 2.5 } },
+      { boardId: BOARD_ID, contributions: { maxTotal: 9007199254740992 } },
+      { boardId: BOARD_ID, contributions: { maxTotal: 100, limit: { max: 1, window: "PERIOD" } } },
       { boardId: BOARD_ID, contributions: { script: "x" } },
       { boardId: BOARD_ID, contributions: { limit: { max: 2147483648, window: "PERIOD" } } },
       { boardId: BOARD_ID, contributions: { effect: { collection: "goals", objectId: BOARD_ID, field: "hp", format: "integer",
