@@ -388,6 +388,10 @@
           "limit": {
             "$ref": "#/components/schemas/ContributionLimit"
           },
+          "maxTotal": {
+            "format": "int64",
+            "type": "integer"
+          },
           "nextValue": {
             "type": "string"
           }

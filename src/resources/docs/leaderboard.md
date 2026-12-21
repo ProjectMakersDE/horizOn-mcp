@@ -2,7 +2,9 @@
 
 ## Overview
 
-A board ranks one entry per player. With the default **BEST**, the better score wins, higher for DESC and lower for ASC. With **SUM**, the server adds validated contributions in the current weekly or monthly period.
+A board ranks one entry per player. With the default **BEST**, the better score wins, higher for DESC and lower for ASC. With **SUM**, the server adds validated contributions until the weekly or monthly reset, or up to a per-player maximum without resets.
+
+For a continuous board use `"validatedOnly": true, "sortOrder": "DESC", "scoreMode": "SUM", "contributions": {"maxTotal": 100}` without a schedule. Set the per-run `maxScore` separately. Send individual scores. At 90, submitting 30 credits 10 and returns 100. Further hits return `CONTRIBUTION_LIMIT`. An accepted retry with the same ticket returns its original receipt. Existing scores count immediately. The cap must cover them. When account slots are full, existing rows continue scoring and new rows wait for space. Period limits and shared goals require a weekly or monthly board.
 
 ## Endpoints
 
@@ -175,7 +177,7 @@ A named board can reset on a schedule and pay rank rewards in Player Values for 
 
 ### Validated contributions
 
-On a new board, pass these settings to `horizon_admin_leaderboard_boards_create` together with `projectApiKeyId`, `key` and `name`. The REST equivalent is `POST /api/v1/admin/leaderboards` with `apiKeyId`. A simple SUM board needs only the mode, period, descending order and validated submissions. The example adds five accepted contributions per UTC day, one protected number and a bonus.
+On a new board, pass these settings to `horizon_admin_leaderboard_boards_create` together with `projectApiKeyId`, `key` and `name`. The REST equivalent is `POST /api/v1/admin/leaderboards` with `apiKeyId`. A simple periodic SUM board needs only the mode, period, descending order and validated submissions. The example adds five accepted contributions per UTC day, one protected number and a bonus.
 
 ```json
 {
