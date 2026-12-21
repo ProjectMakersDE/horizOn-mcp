@@ -93,6 +93,12 @@ issuedAt, expiresAt and freeText before sending. See `horizon://docs/inbox` for 
 operator limits and uncertain-response handling. This endpoint does not verify combat or
 grant rewards. Never replace an uncertain original with a fresh revision or ID.
 
+### Project-owned numbers
+
+For a persistent shared goal, create a collection with `readPolicy: "all"`, `writePolicy: "dashboard"`, no expiry and a declared `integer` search field. Use the project's UUID as `ownerId` in admin usage and creation, keeping the returned usage revision as the write precondition. This is the project identifier, never the secret API key. The object counts against existing owner and storage quotas and remains when a player leaves. Clients can read it but cannot write it.
+
+A [Validated Action](validated-actions.md) can change a declared integer on a compact project object without replacing its binary data. While linked, the dashboard cannot overwrite or delete the object or archive the collection. Unlink it first and wait for any active or pending leaderboard period to close.
+
 ## Integration state and recipes
 
 Inspect the installed Unity/Godot/Unreal version and exact native method signatures before using

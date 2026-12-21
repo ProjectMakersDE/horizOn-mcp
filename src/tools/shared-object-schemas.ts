@@ -40,3 +40,12 @@ export const sharedPage = { afterKey: sharedKey.optional().describe("Previous ne
 export function sharedPageQuery(page: { afterKey?: string; limit?: number; catalogRevision?: number }): Record<string, string> {
   return Object.fromEntries(Object.entries(page).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
 }
+
+/** The same bounded metadata operation is available to a SUM board or a standalone action. */
+export const objectEffectSchema = z.strictObject({
+  collection: sharedKey, objectId: z.uuid(), field: sharedKey, format: z.literal("integer"),
+  operation: z.enum(["ADD", "SUBTRACT"]), source: z.enum(["SCORE", "FIXED"]),
+  amount: sharedInteger.positive().optional(), min: sharedInteger.nonnegative(), max: sharedInteger.positive(),
+  boundary: z.enum(["CLAMP", "REJECT"]),
+}).refine(rule => rule.min < rule.max && (rule.source === "FIXED") === (rule.amount !== undefined),
+  "Use min below max and supply amount only for FIXED");

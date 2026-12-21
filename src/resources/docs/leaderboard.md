@@ -2,7 +2,7 @@
 
 ## Overview
 
-horizOn leaderboards provide global rankings for your app. Scores are submitted per user and **only update if the new score is higher** than the user's previous best. This ensures leaderboards always reflect each player's best achievement.
+A board ranks one entry per player. With the default **BEST**, the better score wins, higher for DESC and lower for ASC. With **SUM**, the server adds validated contributions in the current weekly or monthly period.
 
 ## Endpoints
 
@@ -173,6 +173,33 @@ Returns entries around the user's position (players ranked near them).
 
 A named board can reset on a schedule and pay rank rewards in Player Values for each ended period. Both are set in the Dashboard or with the admin tools `horizon_admin_leaderboard_boards_create` and `horizon_admin_leaderboard_boards_update` (`period`, `rewardTiers`).
 
+### Validated contributions
+
+On a new board, pass these settings to `horizon_admin_leaderboard_boards_create` together with `projectApiKeyId`, `key` and `name`. The REST equivalent is `POST /api/v1/admin/leaderboards` with `apiKeyId`. A simple SUM board needs only the mode, period, descending order and validated submissions. The example adds five accepted contributions per UTC day, one protected number and a bonus.
+
+```json
+{
+  "sortOrder": "DESC", "validatedOnly": true, "scoreMode": "SUM",
+  "period": { "type": "WEEKLY", "weekday": 1, "hour": 0 },
+  "contributions": {
+    "limit": { "max": 5, "window": "UTC_DAY" },
+    "effect": {
+      "collection": "goals", "objectId": "27d2e921-c9a7-4e88-bf8e-fbcffa3f2799",
+      "field": "remaining", "format": "integer", "operation": "SUBTRACT",
+      "source": "SCORE", "min": 0, "max": 9007199254740991, "boundary": "CLAMP"
+    },
+    "nextValue": "max(96000,if(eq(participants,0),startValue,if(reached,if(eq(elapsedSeconds,0),mul(4,startValue),min(mul(4,startValue),floor(div(mul(startValue,durationSeconds),elapsedSeconds)))),max(total,floor(div(startValue,4))))))",
+    "bonus": [{ "key": "crystals", "amount": 25 }]
+  }
+}
+```
+
+Use a real project-owned [Shared Object](shared-objects.md) and existing Player Value keys. Configure `maxScore` per run under [Validated Actions](validated-actions.md). To change an existing board, first ensure it accepts only validated descending scores. Set a weekly or monthly schedule and submit the full replacement `contributions` with `horizon_admin_leaderboard_boards_update`. `nextScoreMode` and `nextContributions` apply at the next boundary. Set `scoreMode` to `BEST` to stop at the next boundary. A limit window of `PERIOD` counts the entire period. The ticket start time selects the day and period.
+
+Bind each ticket to the board using `horizon_start_run`. Send one positive integer via `horizon_submit_validated`. For 150, 230, 170, 320 and 180 accepted in full, `bestScore` becomes 150, 380, 550, 870 and 1050. A player with 900 ranks second. At the next Monday boundary the new standings start empty. If a valid ticket is still open, the old period accepts it until expiry. When the same field is reused, wait for settlement before starting a new run.
+
+Use `horizon_admin_leaderboard_boards_preview` with `projectApiKeyId`, `formula` and `inputs` before saving. The sample above doubles 480000 after a win at 84 of 168 hours, caps an immediate win at 1920000, keeps 360000 after that much progress on failure and keeps the original value when nobody contributes. The minimum is 96000. Inputs are `startValue`, `total`, `participants`, `highest`, `durationSeconds`, `elapsedSeconds` and an ISO `goalAt` or null. Use `average` and `reached` in expressions. The allowed functions are `if`, `eq`, `lt`, `gt`, `add`, `sub`, `mul`, `div`, `min`, `max`, `floor`, `ceil` and `round`. The final result must be a nonnegative safe integer within the target bounds. `previousResult` includes the inputs, the next value when applicable and any fallback error.
+
 ### Schedule
 
 | Field | Values | Meaning |
@@ -192,7 +219,9 @@ Periods reset at a full hour in UTC. A change of schedule or rewards applies fro
 
 ### Rewards
 
-The previous period becomes final at its end plus the ticket lifetime of the Validated Actions rules (at most 6 hours). Then the server fixes the final ranks and the reward of every player in a tier. The client never sends rank or amounts.
+For a successful shared goal, a player with a positive contribution can claim a separate bonus even outside the top 1000. Set `community: true` on the two tools below, or add `community=true` to the query string on either route. The server uses the authenticated player and pays each reward once in the following period. A repeated claim reports `alreadyClaimed`. Omit the option for rank rewards.
+
+BEST can wait for the configured ticket lifetime. SUM waits only until the latest outstanding bound ticket expires, at most six hours. Then the server fixes the final ranks and the reward of every player in a tier. The client never sends rank or amounts.
 
 | Operation | Endpoint | MCP tool |
 |-----------|----------|----------|
