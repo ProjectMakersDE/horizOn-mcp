@@ -18,6 +18,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
+import { objectEffectSchema } from "../shared-object-schemas.js";
 import {
   getAdminClient,
   noAdminClientResponse,
@@ -78,7 +79,7 @@ export function registerAdminValidatedActionsConfigTools(server: McpServer): voi
             "an Account Key with full-account access or the LEADERBOARD feature group; a project-scoped key only for its own projectApiKeyId.",
           effects: "None (read only).",
           returns:
-            "{apiKeyId, configured, rules, sizeBytes, updatedAt, limits}. rules has formatVersion, ticketLifetimeSeconds, maxRunsPerPlayerPerHour, defaults, leaderboards (per board key) and values (server-owned value rules); null rule fields are omitted. " +
+            "{apiKeyId, configured, rules, sizeBytes, updatedAt, limits}. rules has formatVersion, ticketLifetimeSeconds, maxRunsPerPlayerPerHour, defaults, leaderboards (per board key) and values (server-owned value rules), plus optional objectEffect for standalone tickets; null rule fields are omitted. " +
             "configured false means the defaults are shown and updatedAt is null. limits lists runsPerHour, stateKeys, maxRuleSetBytes, the ticket lifetime range, maxRunsPerPlayerPerHour, maxStagesPerBlock, maxStagesTotal and maxLeaderboardOverrides.",
           errors: "404 API_KEY_NOT_FOUND for an unknown or foreign projectApiKeyId: list the keys with horizon_admin_projects_list. " + ERROR_NOTE,
         },
@@ -111,7 +112,7 @@ export function registerAdminValidatedActionsConfigTools(server: McpServer): voi
           avoid: "going back to the defaults (use horizon_admin_validated_rules_delete) or small reads (use horizon_admin_validated_rules_get).",
           requires: OWN_PROJECT_SCOPE,
           effects:
-            "Overwrites the stored rule set; fields left out fall back to their defaults and the old values are gone. New runs use the new rules at once, running tickets are checked against them at submit. Sending the same object again changes nothing.",
+            "Overwrites the stored rule set; fields left out fall back to their defaults and the old values are gone. Running tickets retain their bound version. Changing a standalone target invalidates pending writes to it. Sending the same object again changes nothing.",
           returns: "The same body as horizon_admin_validated_rules_get: {apiKeyId, configured: true, rules, sizeBytes, updatedAt, limits}.",
           errors:
             "400 INVALID_RULES names the field path in the message (a range, pattern or unknown field, formatVersion not 1, minScore above maxScore): fix that field. " +
@@ -124,9 +125,9 @@ export function registerAdminValidatedActionsConfigTools(server: McpServer): voi
       inputSchema: {
         projectApiKeyId: projectApiKeyIdSchema,
         rules: z
-          .record(z.string(), z.unknown())
+          .looseObject({ objectEffect: objectEffectSchema.optional() })
           .describe(
-            "Complete rule set object, formatVersion 1, for example {\"formatVersion\": 1, \"defaults\": {\"maxScore\": 1000000, \"minDurationSeconds\": 30}}. Parsed strictly: integers only, unknown fields rejected",
+            "Complete rule set object, formatVersion 1, for example {\"formatVersion\": 1, \"defaults\": {\"maxScore\": 1000000, \"minDurationSeconds\": 30}}. For a standalone SCORE effect set defaults.maxScore. The server rejects unknown fields and non-integer amounts.",
           ),
       },
       annotations: DESTRUCTIVE_WRITE,

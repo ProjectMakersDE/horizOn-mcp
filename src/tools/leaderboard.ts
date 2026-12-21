@@ -79,13 +79,20 @@ const requiredLeaderboardKeySchema = z
 const SESSION_TOKEN_DESCRIPTION =
   "accessToken from horizon_signin_email or horizon_signin_anonymous for this userId; sent as a Bearer session";
 
+const rewardInput = {
+  leaderboardKey: requiredLeaderboardKeySchema,
+  community: z.boolean().optional().describe("True for the separate goal bonus for contributors. Omit for the rank reward."),
+  userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
+  sessionToken: z.string().min(1).max(256).describe(SESSION_TOKEN_DESCRIPTION),
+};
+
 const REWARD_STATUS =
   "{status, period {start, end, finalAt, standingsFinal}, rank, values [{key, amount}], finalAt, claimableUntil, claimedAt}; fields that do not apply are left out. " +
-  "status NONE: no previous period or no rank in a reward tier. PENDING: the period ended but its standings are not final yet (see finalAt). " +
+  "status NONE: no previous period or no eligible reward of the requested kind. PENDING: the period ended but its standings are not final yet (see finalAt). " +
   "AVAILABLE: claim it with horizon_claim_leaderboard_reward before claimableUntil. CLAIMED: already credited (claimedAt).";
 
 const REWARD_RULES =
-  "The server alone decides rank and amounts from the final standings of the previous period; the client never sends them. " +
+  "The server determines eligibility and amounts. Use community true for a separate bonus after a successful goal with a positive contribution, regardless of rank. " +
   "An unclaimed reward expires when the following period ends.";
 
 function topPath(leaderboardKey?: string): string {
@@ -118,8 +125,8 @@ export function registerLeaderboardTools(server: McpServer): void {
         avoid: "reading entries (use horizon_get_leaderboard_top, horizon_get_user_rank or horizon_get_leaderboard_around).",
         effects: "None (read only).",
         returns:
-          "{boards: [{key, name, sortOrder, isActive, scoreCount, validatedOnly}], totalElements}. Pass a key as leaderboardKey to the submit, top, rank and around tools; without it they use the default board. " +
-          "validatedOnly true means scores are accepted only through horizon_start_run plus horizon_submit_validated. " +
+          "{boards: [{key, name, sortOrder, isActive, scoreCount, validatedOnly, scoreMode, previousResult}], totalElements}. Pass a key as leaderboardKey to the submit, top, rank and around tools; without it they use the default board. " +
+          "For validatedOnly, bind horizon_start_run to the board and use horizon_submit_validated. SUM adds individual contributions. " +
           "A board with a scoring period also carries period {type (CONTINUOUS, WEEKLY or MONTHLY), weekday, monthDay, hour (UTC), current {start, end}, previous {start, end, finalAt, standingsFinal}, rewards, previousRewards, nextRewards, tieRule}; " +
           "each reward tier is {from, to, values: [{key, amount}]}. Read the previous period with period previous on the top, rank and around tools, and its reward with horizon_get_leaderboard_reward.",
       }),
@@ -146,7 +153,7 @@ export function registerLeaderboardTools(server: McpServer): void {
     {
       title: "Submit Score",
       description: describeTool({
-        summary: "Submits a player's score to a leaderboard; the board keeps only each player's best score (higher on DESC boards, lower on ASC boards).",
+        summary: "Submits to a BEST board with direct scoring. Higher scores win on DESC boards, lower on ASC boards.",
         use: "a round ends on a normal board. Then call horizon_get_user_rank to show the new position.",
         avoid: "boards marked validatedOnly in horizon_list_leaderboards (use horizon_start_run and horizon_submit_validated) and reading scores (use horizon_get_leaderboard_top).",
         requires: SESSION_REQUIRED,
@@ -328,7 +335,7 @@ export function registerLeaderboardTools(server: McpServer): void {
     {
       title: "Get Leaderboard Reward",
       description: describeTool({
-        summary: "Returns the player's rank reward of the previous scoring period of a board: none, pending, available to claim, or already claimed.",
+        summary: "Returns the player's rank reward or community bonus for the previous scoring period.",
         use: "a weekly or monthly period ended and the game wants to show 'you placed 3rd, claim 500 coins'; call it before horizon_claim_leaderboard_reward.",
         avoid: "crediting the reward (use horizon_claim_leaderboard_reward) or the final standings (use horizon_get_leaderboard_top with period previous).",
         requires: SESSION_REQUIRED,
@@ -336,21 +343,17 @@ export function registerLeaderboardTools(server: McpServer): void {
         returns: REWARD_STATUS + " " + REWARD_RULES,
         errors: UNKNOWN_BOARD + " " + SESSION_ERRORS,
       }),
-      inputSchema: {
-        leaderboardKey: requiredLeaderboardKeySchema,
-        userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
-        sessionToken: z.string().min(1).max(256).describe(SESSION_TOKEN_DESCRIPTION),
-      },
+      inputSchema: rewardInput,
       annotations: READ_ONLY,
     },
-    async ({ leaderboardKey, userId, sessionToken }) => {
+    async ({ leaderboardKey, userId, sessionToken, community }) => {
       const client = createApiClientFromEnv();
       if (!client) return noApiKeyResponse();
 
       try {
         const result = await client.get(
           `/api/v1/app/leaderboards/${encodeURIComponent(leaderboardKey)}/reward`,
-          { userId },
+          community ? { userId, community: "true" } : { userId },
           sessionHeaders(sessionToken),
         );
         return jsonResponse(result);
@@ -365,8 +368,8 @@ export function registerLeaderboardTools(server: McpServer): void {
     {
       title: "Claim Leaderboard Reward",
       description: describeTool({
-        summary: "Claims the player's rank reward of the previous scoring period and credits its Player Values exactly once.",
-        use: "horizon_get_leaderboard_reward reports status AVAILABLE.",
+        summary: "Claims the previous period's rank reward or community bonus and credits its Player Values exactly once.",
+        use: "horizon_get_leaderboard_reward reports AVAILABLE. Use the same community setting for both calls.",
         avoid: "checking whether a reward exists (use horizon_get_leaderboard_reward) or changing values by hand (use horizon_adjust_player_value).",
         requires: SESSION_REQUIRED,
         effects:
@@ -375,27 +378,23 @@ export function registerLeaderboardTools(server: McpServer): void {
         returns:
           "{reward, alreadyClaimed, playerValues}: reward is " + REWARD_STATUS + " playerValues is the player's value state after the claim, the same object horizon_get_player_values returns.",
         errors:
-          "404 NO_REWARD: no previous period or no rank in a reward tier, nothing to claim. " +
+          "404 NO_REWARD: no previous period or no eligible reward of the requested kind. " +
           "409 REWARD_NOT_FINAL: the standings are not final yet, retry after finalAt from horizon_get_leaderboard_reward. " +
           "409 REWARD_CONFLICT: a parallel claim ran at the same moment, retrying is safe. " +
           "404 NO_PREVIOUS_PERIOD: the board has no ended period yet. " +
           UNKNOWN_BOARD + " " +
           SESSION_ERRORS,
       }),
-      inputSchema: {
-        leaderboardKey: requiredLeaderboardKeySchema,
-        userId: z.string().uuid().describe(USER_ID_DESCRIPTION),
-        sessionToken: z.string().min(1).max(256).describe(SESSION_TOKEN_DESCRIPTION),
-      },
+      inputSchema: rewardInput,
       annotations: IDEMPOTENT_WRITE,
     },
-    async ({ leaderboardKey, userId, sessionToken }) => {
+    async ({ leaderboardKey, userId, sessionToken, community }) => {
       const client = createApiClientFromEnv();
       if (!client) return noApiKeyResponse();
 
       try {
         const result = await client.post(
-          `/api/v1/app/leaderboards/${encodeURIComponent(leaderboardKey)}/reward/claim`,
+          `/api/v1/app/leaderboards/${encodeURIComponent(leaderboardKey)}/reward/claim${community ? "?community=true" : ""}`,
           { userId },
           sessionHeaders(sessionToken),
         );

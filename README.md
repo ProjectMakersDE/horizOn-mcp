@@ -102,13 +102,13 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_link_apple` | Add Apple to a signed-in player, same user ID. A guest becomes an Apple account, other players gain Apple |
 | `horizon_link_steam` | Add Steam to a signed-in player with a ticket from a running game, same user ID |
 | `horizon_check_auth` | Check whether a user session is still valid |
-| `horizon_list_leaderboards` | List available leaderboard boards for multi-board calls |
+| `horizon_list_leaderboards` | List boards, BEST or SUM scoring and any previous period result |
 | `horizon_submit_score` | Submit a score to the leaderboard (403 `VALIDATED_SUBMIT_REQUIRED` on validated only boards) |
 | `horizon_get_leaderboard_top` | Get the top leaderboard entries with each player's profile, optionally by board key and scoring period |
 | `horizon_get_user_rank` | Get a user's leaderboard rank, optionally by board key and scoring period |
 | `horizon_get_leaderboard_around` | Get leaderboard entries around a user's position, optionally by board key and scoring period |
-| `horizon_get_leaderboard_reward` | Get the player's rank reward of a board's previous scoring period |
-| `horizon_claim_leaderboard_reward` | Claim that reward once (repeat claims credit nothing) |
+| `horizon_get_leaderboard_reward` | Get the previous rank reward or the contributor bonus with `community: true` |
+| `horizon_claim_leaderboard_reward` | Claim the selected rank or community reward once (repeat claims credit nothing) |
 | `horizon_save_cloud_data` | Save cloud data for a user, optionally only at an `expectedRevision` (409 on conflict) |
 | `horizon_load_cloud_data` | Load cloud save data for a user, with its `revision` |
 | `horizon_get_remote_config` | Get a single remote config value by key |
@@ -226,6 +226,14 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 | `horizon_cancel_email` | Cancel a pending or scheduled email |
 | `horizon_get_email_status` | Get the status of a sent or scheduled email |
 
+### Validated contributions
+
+To accumulate points, use a descending weekly or monthly board with `validatedOnly: true` and `scoreMode: "SUM"`.
+Set a per-run maximum in Validated Actions. Start each ticket for this board and submit one positive score.
+The response reports the amount actually credited and the updated total. Use `horizon://docs/leaderboard` for an example
+with a daily cap, a protected Shared Object number, a preview and a goal bonus.
+For a project action without a board, see `horizon://docs/validated-actions`.
+
 ### Prompts (4 prompts)
 
 Workflow prompts that guide AI assistants through common horizOn tasks.
@@ -312,7 +320,7 @@ Admin tools carry the same annotations as the player tools: list, get and statis
 | `horizon_admin_giftcodes_*` | Gift code CRUD + revoke |
 | `horizon_admin_users_*` | User management + statistics (no full-list needed) |
 | `horizon_admin_leaderboard_*` | Leaderboard entries (per board and scoring period) + statistics |
-| `horizon_admin_leaderboard_boards_*` | Leaderboard boards: list, create, get, update (scoring period, rank rewards), delete, reward claims of the previous period |
+| `horizon_admin_leaderboard_boards_*` | List, create, read or update boards, preview period calculations, configure validated sums and protected targets, delete boards and inspect previous rank rewards |
 | `horizon_admin_cloudsave_*` | Cloud save data + statistics |
 | `horizon_admin_crashes_*` | Crash groups, reports, statistics |
 | `horizon_admin_feedback_*` | Read user feedback |
