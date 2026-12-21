@@ -36,7 +36,7 @@ const BOARD_FIELDS =
   "period (left out for boards never scheduled) is {type, weekday, monthDay, hour, current {start, end}, previous {start, end, finalAt, standingsFinal}, rewards (current period), previousRewards, nextRewards (configured), tieRule SHARED_RANK}";
 
 const PERIOD_RULES =
-  "Schedule, rewards and contribution changes take effect at the next period boundary. " +
+  "Periodic settings apply at the next boundary. Continuous SUM applies immediately. " +
   "Periods reset at a full hour in UTC; equal scores share a rank (1, 1, 3) on boards with a period. Unclaimed rewards expire when the following period ends.";
 
 const PERIOD_ERRORS =
@@ -97,13 +97,15 @@ const rewardTiersSchema = z
   .max(20)
   .describe("Rank rewards per previous period: at most 20 tiers with non-overlapping rank ranges; [] removes all rewards");
 const contributionFields = {
-  scoreMode: z.enum(["BEST", "SUM"]).optional().describe("BEST by default. SUM adds individual validated hits on a descending periodic board."),
+  scoreMode: z.enum(["BEST", "SUM"]).optional().describe("BEST by default. SUM adds individual validated hits on a descending board. Without resets set contributions.maxTotal."),
   contributions: z.strictObject({
+    maxTotal: z.int().positive().optional().describe("Continuous SUM only. Positive safe integer per player. The last hit is capped."),
     limit: z.strictObject({ max: z.int().positive().max(INT32_MAX), window: z.enum(["UTC_DAY", "PERIOD"]) }).optional(),
     effect: objectEffectSchema.optional(),
     nextValue: z.string().min(1).max(1024).optional(),
     bonus: rewardTiersSchema.element.shape.values.optional(),
   }).refine(rules => !!rules.effect || (!rules.bonus && !rules.nextValue), "A bonus or next value requires a target")
+    .refine(rules => rules.maxTotal === undefined || Object.keys(rules).length === 1, "Use maxTotal alone for continuous SUM")
     .optional().describe("SUM settings. An effect needs a project-owned object and SHARED_OBJECTS access. A bonus needs PLAYER_VALUES. Test nextValue with preview."),
 };
 
