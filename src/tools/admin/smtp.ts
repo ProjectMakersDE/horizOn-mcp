@@ -85,11 +85,12 @@ export function registerAdminSmtpTools(server: McpServer): void {
           requires: `${SCOPE} The saved connection is not tested on save.`,
           effects:
             "Overwrites the stored configuration immediately; verification, password reset and template emails use it from then on. " +
-            "An empty password (or the masked value from horizon_admin_smtp_get) keeps the stored password.",
+            "An empty password (or the masked value from horizon_admin_smtp_get) keeps the stored password while host and username stay the same. After a change of either, pass the password again.",
           returns: "{host, port, username, password (masked), fromEmail, fromName, isConfigured: true}.",
           errors:
             "400 for a blank host or username, a port outside 1 to 65535 or an invalid fromEmail: fix the field. " +
-            "400 Password is required for initial SMTP configuration when no password is stored yet: pass the password.",
+            "400 Password is required for initial SMTP configuration when no password is stored yet: pass the password. " +
+            "400 The SMTP password has to be entered again because the host or username has changed: pass the password.",
         },
         ADMIN_AUTH,
       ),
@@ -105,7 +106,7 @@ export function registerAdminSmtpTools(server: McpServer): void {
         password: z
           .string()
           .describe(
-            "SMTP login password in cleartext; stored server side and never returned. Pass an empty string to keep the stored password (required on the first save)",
+            "SMTP login password in cleartext; stored server side and never returned. Pass an empty string to keep the stored password while host and username stay the same (required on the first save and after a change of host or username)",
           ),
         fromEmail: emailAddress
           .describe("Default sender address of player emails, e.g. noreply@example.com; a template's fromEmail overrides it"),
@@ -152,11 +153,12 @@ export function registerAdminSmtpTools(server: McpServer): void {
             "reading the configuration (use horizon_admin_smtp_get) or rendering a template (use horizon_admin_emailtemplates_preview). The recipient cannot be chosen.",
           requires:
             `${SCOPE} Either no fields (tests the saved configuration) or all of host, port, username, password and fromEmail (fromName optional); a partial set is rejected by this tool before any request. ` +
-            "An empty password in the override uses the stored password.",
+            "An empty password in the override uses the stored password, only with the saved host and username.",
           effects: `Sends one email with the subject "horizOn SMTP Test" per call; nothing is saved. ${TLS_NOTE}`,
           returns: '{message: "Test email sent successfully"}.',
           errors:
             "400 SMTP Not Configured when testing without fields and nothing is saved, or with an empty password and none stored: pass the full configuration. " +
+            "400 when the password is empty and host or username differ from the saved ones: pass the password. " +
             "400 SMTP Connection Failed when the server cannot be reached, rejects the login or refuses the sender: check host, port, TLS mode, credentials and fromEmail.",
         },
         ADMIN_AUTH,
@@ -182,7 +184,7 @@ export function registerAdminSmtpTools(server: McpServer): void {
         password: z
           .string()
           .optional()
-          .describe("SMTP login password to test; an empty string uses the stored password. Required when host is given"),
+          .describe("SMTP login password to test; an empty string uses the stored password, only with the saved host and username. Required when host is given"),
         fromEmail: emailAddress
           .optional()
           .describe("Sender address to test. Required when host is given"),
