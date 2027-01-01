@@ -1,3 +1,10 @@
+## [1.18.1](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.18.0...v1.18.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **auth:** accept player email addresses up to 254 characters ([fc51a25](https://github.com/ProjectMakersDE/horizOn-mcp/commit/fc51a252aaab1869969847dc74b8c712abf21bc9))
+
 # [1.18.0](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.17.0...v1.18.0) (2026-12-21)
 
 
