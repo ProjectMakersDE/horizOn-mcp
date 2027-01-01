@@ -31,7 +31,7 @@ Paths below are relative to `/api/v1/app/user-management`.
 |---------------|--------|--------|------------|
 | `type` | Required | Required | `ANONYMOUS`, `EMAIL`, `GOOGLE`, `APPLE`, `STEAM` |
 | `username` | Display name for anonymous/email | Omit | Max 30 characters at signup |
-| `email` | Required for email | Required for email | Valid address, max 40 characters |
+| `email` | Required for email | Required for email | Valid address, max 254 characters |
 | `password` | Required for email | Required for email | Signup 8-128 characters, common passwords rejected; signin max 128 |
 | `anonymousToken` | **Omit** | Required for anonymous | Server-issued, exactly 32 Base64URL characters (`A-Z`, `a-z`, `0-9`, `_`, `-`) |
 | `googleAuthorizationCode` | Required for Google | Required for Google | Fresh single-use authorization code, max 2000 characters |
@@ -255,8 +255,8 @@ without provider fallback, retries, credential persistence or account linking.
 All paths require the project API key. Validation errors are 400; incorrect key
 or credentials can be 401; unavailable/unverified users can be 403; missing users
 404; conflicts 409. Verification/reset tokens are max 256 characters; refresh
-tokens max 512; session tokens max 256. Password-recovery email accepts max 254
-characters, while signup/signin email is limited to 40.
+tokens max 512; session tokens max 256. Email addresses accept max 254 characters
+at signup, signin, linking and password recovery.
 
 429 requires honoring `Retry-After` and the relevant tool's retry rules. Guest
 signin has additional configurable project/IP and project/token limits, alongside
