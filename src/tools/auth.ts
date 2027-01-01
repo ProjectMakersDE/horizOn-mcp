@@ -88,7 +88,7 @@ export function registerAuthTools(server: McpServer): void {
       errors: "409 when the email already belongs to an account: sign in with horizon_signin_email instead. 400 for an invalid email, a password outside 8 to 128 characters or a common password, or a bad name: fix the value and retry.",
     }),
     inputSchema: {
-      email: emailAddress.max(40).describe("Player email address (valid format, max 40 characters); must not be registered yet"),
+      email: emailAddress.max(254).describe("Player email address (valid format, max 254 characters); must not be registered yet"),
       password: z.string().min(8).max(128).describe("Password, 8 to 128 characters; common passwords such as \"password1\" are rejected. Sent to the API only, never returned"),
       displayName: z.string().max(30).describe("Display name shown on leaderboards (max 30 characters)"),
       includeRefreshToken: includeRefreshTokenSchema,
@@ -124,7 +124,7 @@ export function registerAuthTools(server: McpServer): void {
       errors: "401 INVALID_CREDENTIALS for wrong credentials. 403 USER_NOT_VERIFIED requires horizon_verify_email first. Use horizon_forgot_password only when the player requests recovery.",
     }),
     inputSchema: {
-      email: emailAddress.max(40).describe("Email address the account was registered with (max 40 characters)"),
+      email: emailAddress.max(254).describe("Email address the account was registered with (max 254 characters)"),
       password: z.string().min(1).max(128).describe("Account password (max 128 characters); sent to the API only, never returned"),
       includeRefreshToken: includeRefreshTokenSchema,
     },
@@ -408,7 +408,7 @@ export function registerAuthTools(server: McpServer): void {
     inputSchema: {
       userId: userIdSchema,
       sessionToken: sessionTokenSchema,
-      email: emailAddress.max(40).describe("Player email address (valid format, max 40 characters); must not be registered yet"),
+      email: emailAddress.max(254).describe("Player email address (valid format, max 254 characters); must not be registered yet"),
       password: z.string().min(8).max(128).describe("Password, 8 to 128 characters; common passwords are rejected. Sent to the API only, never returned"),
       preferredLanguage: preferredLanguageSchema,
     },

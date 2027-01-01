@@ -66,6 +66,21 @@ describe("auth contracts over actual MCP and loopback HTTP", () => {
     expect(requests).toHaveLength(3);
   });
 
+  it.each([
+    ["horizon_signup_email", { displayName: "Player", password: "fixture-password" }],
+    ["horizon_signin_email", { password: "fixture-password" }],
+    ["horizon_link_email", { userId, sessionToken: "fixture-session", password: "fixture-password" }],
+    ["horizon_forgot_password", {}],
+  ] as const)("lets %s send 254 email characters like the server and stops at 255", async (name, args) => {
+    const email = (length: number) => { const tail = `${"b".repeat(60)}.`.repeat(3) + "example.test"; return "a".repeat(length - tail.length - 1) + "@" + tail; };
+    expect(email(254)).toHaveLength(254);
+    expect((await call(name, { ...args, email: email(254) })).isError).toBeFalsy();
+    expect(requests.at(-1)!.body.email).toBe(email(254));
+    const rejected = await call(name, { ...args, email: email(255) }).catch((error: Error) => ({ isError: true, message: error.message }));
+    expect(rejected.isError).toBe(true);
+    expect(requests).toHaveLength(1);
+  });
+
   it("preserves the server-issued guest credential and opted-in session in one signup response", async () => {
     status = 201; responseBody = { userId, anonymousToken, isAnonymous: true, isVerified: true, authStatus: "AUTHENTICATED", ...pair };
     const result = await call("horizon_signup_anonymous", { displayName: "Guest", includeRefreshToken: true });
