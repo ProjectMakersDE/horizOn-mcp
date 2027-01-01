@@ -1,3 +1,10 @@
+## [1.18.2](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.18.1...v1.18.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **smtp:** say when the stored mail password has to be entered again ([262a0a0](https://github.com/ProjectMakersDE/horizOn-mcp/commit/262a0a07da54f4fab67e073c8ed16cb24f328f06))
+
 ## [1.18.1](https://github.com/ProjectMakersDE/horizOn-mcp/compare/v1.18.0...v1.18.1) (2027-01-01)
 
 
