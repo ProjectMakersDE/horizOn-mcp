@@ -677,6 +677,17 @@
         ],
         "type": "object"
       },
+      "DeviceSessionRequest": {
+        "properties": {
+          "platform": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform"
+        ],
+        "type": "object"
+      },
       "DiscardItemRequest": {
         "properties": {
           "count": {
@@ -1367,7 +1378,7 @@
           },
           "email": {
             "format": "email",
-            "maxLength": 255,
+            "maxLength": 254,
             "minLength": 0,
             "type": "string"
           },
@@ -2259,6 +2270,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "deviceSession": {
+            "type": "boolean"
+          },
           "refreshToken": {
             "type": "string"
           },
@@ -2274,7 +2288,6 @@
           "accessToken",
           "accessTokenExpiresAt",
           "refreshToken",
-          "refreshTokenExpiresAt",
           "tokenType"
         ],
         "type": "object"
@@ -2621,7 +2634,7 @@
           },
           "email": {
             "format": "email",
-            "maxLength": 40,
+            "maxLength": 254,
             "minLength": 0,
             "type": "string"
           },
@@ -2790,7 +2803,7 @@
           },
           "email": {
             "format": "email",
-            "maxLength": 40,
+            "maxLength": 254,
             "minLength": 0,
             "type": "string"
           },
@@ -8494,6 +8507,29 @@
         ]
       }
     },
+    "/api/v1/app/user-management/confirm-device-session": {
+      "post": {
+        "operationId": "confirmDeviceSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "User Management"
+        ]
+      }
+    },
     "/api/v1/app/user-management/forgot-password": {
       "post": {
         "description": "\nInitiates the password reset process for a user who has forgotten their password.\n\nThis endpoint:\n- Accepts a user's email address\n- Generates a secure password reset token\n- Sends a password reset link/token to the user's email address\n- Returns success regardless of whether the email exists (to prevent email enumeration)\n\nThe password reset workflow:\n1. User submits their email address\n2. System generates a unique, time-limited reset token\n3. Reset token is sent to the user's email\n4. User can then use the reset token with the /reset-password endpoint\n\nThe request must include a valid API key in the X-API-Key header.\nThis endpoint always returns 200 OK to prevent account enumeration attacks.\n        ",
@@ -8733,6 +8769,29 @@
           }
         },
         "summary": "Rotate an app-user session",
+        "tags": [
+          "User Management"
+        ]
+      }
+    },
+    "/api/v1/app/user-management/release-device-session": {
+      "post": {
+        "operationId": "releaseDeviceSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
         "tags": [
           "User Management"
         ]
